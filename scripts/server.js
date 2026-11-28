@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
 const sourcePaths = [
 	"xfdcloser-src", "globals-src", "loader-src", "styles-src",
 	"package.json", "package-lock.json", ".babelrc",
-	"core-comment-top.js", "core-comment-bottom.js", "bin/concatCss.js"
+	"core-comment-top.js", "core-comment-bottom.js", "scripts/concatCss.js"
 ];
 const developmentFiles = new Set([
 	"/dist/loader-dev.js", "/dist/core.js", "/dist/styles-gadget.css"

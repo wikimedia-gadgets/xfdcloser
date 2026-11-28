@@ -16,7 +16,7 @@
     "overrides": [
         {
             "files": [
-                "bin/*.js"
+                "scripts/*.js"
             ],
             "env": {
                 "node": true

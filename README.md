@@ -5,7 +5,7 @@ This is the source code for version 4 of the Wikipedia gadget [XFDcloser](https:
 Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.wikipedia.org/wiki/Wikipedia:XFDcloser).
 
 ## Repository structure
-- `bin\` contains scripts to run with node. To run, type `node bin\FILENAME` in the terminal (`.js` extensions are optional)
+- `scripts\` contains scripts to run with node. To run, type `node scripts\FILENAME` in the terminal (`.js` extensions are optional)
    - `server.js` is a simple node server to allow testing via the [localhost import trick](https://en.wikipedia.org/wiki/Wikipedia:User_scripts/Guide#Loading_it_from_a_localhost_web_server).
    - `testall.js` facilitates the npm script `test:all` (see "npm scripts" section below)
 - `dist\` contains the files that have been built from source files: "core" files that contain the bulk of the code, "loader" files that load the corresponding core file only if some basic checks pass, and CSS styles.
@@ -77,10 +77,10 @@ As XFDcloser is a gadget, you must have interface-admin rights to deploy to the 
 1. Ensure:
    - changes are committed and merged to master branch of the GitHub repo
    - you are currently on the master branch, and synced with GitHub repo
-2. Create a bin/credentials.json file, following the format specified in bin/credentials.example.json
+2. Create a scripts/credentials.json file, following the format specified in scripts/credentials.example.json
 3. `npm run deploy`. This will deploy both the beta version and the non-beta version, ensuring that both users of the gadget receive the latest updates.
 
-For OAuth 2, `bin/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki. Quick deployment updates both beta and live pages.
+For OAuth 2, `scripts/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki. Quick deployment updates both beta and live pages.
 
 ## Planned features
 A general overview of planned features:

@@ -5,7 +5,7 @@ const http = require("http");
 const path = require("path");
 const vm = require("vm");
 
-describe("bin/deploy.js", function() {
+describe("scripts/deploy.js", function() {
 	async function runDeployment(credentials, { site = true, interactive = false } = {}) {
 		const requests = [];
 		const server = http.createServer((request, response) => {
@@ -47,9 +47,9 @@ describe("bin/deploy.js", function() {
 			const urls = [];
 			const prompts = [];
 			const answers = ["test", "n", "custom summary", ""];
-			const source = fs.readFileSync(path.join(__dirname, "../bin/deploy.js"), "utf8");
+			const source = fs.readFileSync(path.join(__dirname, "../scripts/deploy.js"), "utf8");
 			const run = vm.runInNewContext(source, {
-				__dirname: path.join(__dirname, "../bin"),
+				__dirname: path.join(__dirname, "../scripts"),
 				process: { argv: interactive ? ["node", "deploy.js"] : ["node", "deploy.js", "--quick"] },
 				console: { log: (...args) => logs.push(args.join(" ")), error: (...args) => logs.push(args.join(" ")) },
 				require: name => {

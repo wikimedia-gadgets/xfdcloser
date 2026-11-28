@@ -28,7 +28,7 @@
  * Ensure the pre-deployment steps above are completed, unless you are only
  * deploying to the testwiki (test.wikipedia.org). Then, run this script:
  * In the terminal, enter
- *     node bin/deploy.js
+ *     node scripts/deploy.js
  * and supply the requested details.
  * Notes:
  * - The default summary if not specified is "Updated from repository"
@@ -47,7 +47,7 @@ const credentials = (() => {
 		try {
 			return JSON.parse(fs.readFileSync(filePath, "utf8"));
 		} catch (e) {
-			console.error("Failed to parse bin/credentials.json:", e);
+			console.error("Failed to parse scripts/credentials.json:", e);
 			process.exit(1);
 		}
 	}
