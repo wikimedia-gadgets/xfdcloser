@@ -1,8 +1,8 @@
 /* eslint-env node, mocha */
 import assert from "assert";
-import { createBuildManager } from "../bin/server";
+import { createBuildManager } from "../../scripts/server";
 
-describe("bin/server.js", function() {
+describe("scripts/server.js", function() {
 	it("waits for the latest source changes before serving concurrent requests", async function() {
 		let snapshot = "first";
 		const builds = [];

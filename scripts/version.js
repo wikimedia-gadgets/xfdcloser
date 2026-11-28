@@ -13,20 +13,20 @@
  *    Usage:
  * --------------------------------------------------------------------------
  * To increment the patch number: In the terminal, enter
- *     node bin/version --bump
+ *     node scripts/version --bump
  * or
- *     node bin/version --bump --patch
+ *     node scripts/version --bump --patch
  * 
  * To increment the minor number (and reset the patch number to 0): In the
  * terminal, enter
- *     node bin/version --bump --minor
+ *     node scripts/version --bump --minor
  * 
  * To increment the major number (and reset both the minor and patch numbers
  * to 0): In the terminal, enter
- *     node bin/version --bump --major
+ *     node scripts/version --bump --major
  * 
  * To manually set the version: In the terminal, enter
- *     node bin/version --set "MM.mm.pp"
+ *     node scripts/version --set "MM.mm.pp"
  * where "MM.mm.pp" is the version number, like "4.2.11"
  */
 (function() {

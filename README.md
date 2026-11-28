@@ -5,7 +5,7 @@ This is the source code for version 4 of the Wikipedia gadget [XFDcloser](https:
 Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.wikipedia.org/wiki/Wikipedia:XFDcloser).
 
 ## Repository structure
-- `bin\` contains scripts to run with node. To run, type `node bin\FILENAME` in the terminal (`.js` extensions are optional)
+- `scripts\` contains scripts to run with node. To run, type `node scripts\FILENAME` in the terminal (`.js` extensions are optional)
    - `server.js` is a simple node server to allow testing via the [localhost import trick](https://en.wikipedia.org/wiki/Wikipedia:User_scripts/Guide#Loading_it_from_a_localhost_web_server).
    - `testall.js` facilitates the npm script `test:all` (see "npm scripts" section below)
 - `dist\` contains the files that have been built from source files: "core" files that contain the bulk of the code, "loader" files that load the corresponding core file only if some basic checks pass, and CSS styles.
@@ -21,7 +21,7 @@ Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.w
 - `loader-src\` contains the code to load the main code if the current page passes checks, written in ES5. This is split into the core code for various checks, as well as "top" and "bottom" loader code, for development and gadget versions. Due to the splitting, these files are not valid javascript (until concatenated in the build step), and so they are named as .js.txt files.
 - `mocks\` contains mocks/shims used for testing purposes only.
 - `styles-src\styles.css` is the stylesheet for the script. The rules here are concatenated with top and bottom comments to build the gadget version's stylesheet.
-- `test\` contains the unit tests, organised by the file being tested
+- `test\` contains the unit tests, organised by the file being tested. Tests for scripts under `scripts\` are placed in `test\scripts\`.
 - `xfdcloser-src\` contains the main source code for the app, split into modules, which may be written in ES6. Code here can assume that the ResourceLoader modules (as specified in the loaders, or in [MediaWiki:Gadgets-definition](https://en.wikipedia.org/wiki/MediaWiki:Gadgets-definition) as applicable) have been loaded and that the DOM is ready.
    - `App.js` is the entry point
    - Related code should be placed in the same module.
@@ -77,8 +77,10 @@ As XFDcloser is a gadget, you must have interface-admin rights to deploy to the 
 1. Ensure:
    - changes are committed and merged to master branch of the GitHub repo
    - you are currently on the master branch, and synced with GitHub repo
-2. Create a bin/credentials.json file, following the format specified in bin/credentials.example.json
+2. Create a scripts/credentials.json file, following the format specified in scripts/credentials.example.json
 3. `npm run deploy`. This will deploy both the beta version and the non-beta version, ensuring that both users of the gadget receive the latest updates.
+
+For OAuth 2, `scripts/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki. Quick deployment updates both beta and live pages.
 
 ## Planned features
 A general overview of planned features:
