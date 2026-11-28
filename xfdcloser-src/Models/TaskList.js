@@ -120,38 +120,12 @@ class TaskList {
 				);
 			}
 		}
-	
-		// AFD - Add merge templates if it closes as merge. Remove merge templates regardless of outcome.
-		// MFD - Keep the existing merge action; do not schedule merge template removal.
-		const mergeActionPageResults = resultsbyPage.filter(result => {
-			const optionValues = this.options.getOptionValues(result.selectedResultName);
-			return optionValues && optionValues.action === "mergeAndUpdate";
-		});
+
+		// AFD - remove merge templates.
+		// AFD and MFD - add merge templates.
 		// Always do the removeMergeTask first, and the addMergeTask second. The order is important so that we don't go removing the recently added merge templates.
-		let removeMergeTask;
-		if ( this.discussion.venue.type === "afd" ) {
-			removeMergeTask = new TaskItem({
-				taskName: "RemoveMergeTemplates",
-				relaventPageNames: resultsbyPage.map(result => result.pageName),
-				discussion: this.discussion,
-				result: this.result,
-				options: this.options
-			});
-			tasks.push(removeMergeTask);
-		}
-		if ( mergeActionPageResults.length ) {
-			const addMergeTask = new TaskItem({
-				taskName: "AddMergeTemplates",
-				relaventPageNames: mergeActionPageResults.map(result => result.pageName),
-				discussion: this.discussion,
-				result: this.result,
-				options: this.options
-			});
-			if ( removeMergeTask ) {
-				addMergeTask.setPrecedingTask(removeMergeTask, "finished");
-			}
-			tasks.push(addMergeTask);
-		}
+		const removeMergeTask = this.removeMergeTemplates(resultsbyPage, tasks);
+		this.addMergeTemplates(resultsbyPage, tasks, removeMergeTask);
 	
 		// Disambiguate
 		const disambigPageResults =  resultsbyPage.filter(result => {
@@ -284,6 +258,40 @@ class TaskList {
 			}
 		});
 		return tasks;
+	}
+
+	removeMergeTemplates(resultsbyPage, tasks) {
+		if ( this.discussion.venue.type === "afd" ) {
+			const removeMergeTask = new TaskItem({
+				taskName: "RemoveMergeTemplates",
+				relaventPageNames: resultsbyPage.map(result => result.pageName),
+				discussion: this.discussion,
+				result: this.result,
+				options: this.options
+			});
+			tasks.push(removeMergeTask);
+			return removeMergeTask;
+		}
+	}
+
+	addMergeTemplates(resultsbyPage, tasks, removeMergeTask) {
+		const mergeActionPageResults = resultsbyPage.filter(result => {
+			const optionValues = this.options.getOptionValues(result.selectedResultName);
+			return optionValues && optionValues.action === "mergeAndUpdate";
+		});
+		if ( mergeActionPageResults.length ) {
+			const addMergeTask = new TaskItem({
+				taskName: "AddMergeTemplates",
+				relaventPageNames: mergeActionPageResults.map(result => result.pageName),
+				discussion: this.discussion,
+				result: this.result,
+				options: this.options
+			});
+			if ( removeMergeTask ) {
+				addMergeTask.setPrecedingTask(removeMergeTask, "finished");
+			}
+			tasks.push(addMergeTask);
+		}
 	}
 
 	makeItemsForRelist() {
