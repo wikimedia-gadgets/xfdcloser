@@ -25,15 +25,15 @@
     "lint:dev": "npm run lint:es6 && npm run lint:es5:dev && npm run lint:css",
     "lint:es5:dev": "jshint \"dist/loader-dev.js\"",
     "lint:es5": "jshint \"dist/loader-dev.js\" \"dist/loader-gadget.js\"",
-    "lint:es6:fix": "eslint \"xfdcloser-src/**/*.js\" \"test/*\" --fix",
-    "lint:es6": "eslint \"xfdcloser-src/**/*.js\" \"test/*\"",
+    "lint:es6:fix": "eslint \"xfdcloser-src/**/*.js\" \"test/**/*.js\" --fix",
+    "lint:es6": "eslint \"xfdcloser-src/**/*.js\" \"test/**/*.js\"",
     "lint:fix": "npm run lint:es6:fix && npm run lint:scripts:fix && npm run lint:css:fix",
     "lint": "npm run lint:es6 && npm run lint:es5 && npm run lint:css",
     "mkdir-dist": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\"",
     "start": "node scripts/server",
     "test:all": "node scripts/testall && npm run test",
-    "test:delay": "mocha --delay --require @babel/register --reporter list",
-    "test": "npm run globals:node && mocha --require @babel/register --reporter list && npm run globals:window"
+    "test:delay": "mocha --recursive --delay --require @babel/register --reporter list",
+    "test": "npm run globals:node && mocha --recursive --require @babel/register --reporter list && npm run globals:window"
   },
   "author": {
     "name": "Evad37",

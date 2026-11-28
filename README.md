@@ -21,7 +21,7 @@ Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.w
 - `loader-src\` contains the code to load the main code if the current page passes checks, written in ES5. This is split into the core code for various checks, as well as "top" and "bottom" loader code, for development and gadget versions. Due to the splitting, these files are not valid javascript (until concatenated in the build step), and so they are named as .js.txt files.
 - `mocks\` contains mocks/shims used for testing purposes only.
 - `styles-src\styles.css` is the stylesheet for the script. The rules here are concatenated with top and bottom comments to build the gadget version's stylesheet.
-- `test\` contains the unit tests, organised by the file being tested
+- `test\` contains the unit tests, organised by the file being tested. Tests for scripts under `scripts\` are placed in `test\scripts\`.
 - `xfdcloser-src\` contains the main source code for the app, split into modules, which may be written in ES6. Code here can assume that the ResourceLoader modules (as specified in the loaders, or in [MediaWiki:Gadgets-definition](https://en.wikipedia.org/wiki/MediaWiki:Gadgets-definition) as applicable) have been loaded and that the DOM is ready.
    - `App.js` is the entry point
    - Related code should be placed in the same module.

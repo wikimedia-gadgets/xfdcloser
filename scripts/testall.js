@@ -3,7 +3,7 @@
 // which are skipped).
 const replace = require("replace-in-file");
 const options = {
-	files: "test/*.js",
+	files: "test/**/*.js",
 	from: /(describe|it).only\(/g,
 	to: "$1(",
 	countMatches: true,

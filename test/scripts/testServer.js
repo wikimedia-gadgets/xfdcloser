@@ -1,6 +1,6 @@
 /* eslint-env node, mocha */
 import assert from "assert";
-import { createBuildManager } from "../scripts/server";
+import { createBuildManager } from "../../scripts/server";
 
 describe("scripts/server.js", function() {
 	it("waits for the latest source changes before serving concurrent requests", async function() {

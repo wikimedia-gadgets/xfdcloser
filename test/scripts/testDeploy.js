@@ -47,9 +47,9 @@ describe("scripts/deploy.js", function() {
 			const urls = [];
 			const prompts = [];
 			const answers = ["test", "n", "custom summary", ""];
-			const source = fs.readFileSync(path.join(__dirname, "../scripts/deploy.js"), "utf8");
+			const source = fs.readFileSync(path.join(__dirname, "../../scripts/deploy.js"), "utf8");
 			const run = vm.runInNewContext(source, {
-				__dirname: path.join(__dirname, "../scripts"),
+				__dirname: path.join(__dirname, "../../scripts"),
 				process: { argv: interactive ? ["node", "deploy.js"] : ["node", "deploy.js", "--quick"] },
 				console: { log: (...args) => logs.push(args.join(" ")), error: (...args) => logs.push(args.join(" ")) },
 				require: name => {
@@ -64,7 +64,7 @@ describe("scripts/deploy.js", function() {
 						urls.push(options.apiUrl);
 						return require("mwn").Mwn.init({ ...options, apiUrl });
 					} } };
-					if (name === "../package.json") return require("../package.json");
+					if (name === "../package.json") return require("../../package.json");
 					return require(name);
 				}
 			});
