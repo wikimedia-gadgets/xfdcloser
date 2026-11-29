@@ -3,6 +3,7 @@ import assert from "assert";
 import { $ } from "../globals";
 import API from "../xfdcloser-src/api";
 import RemoveMergeTemplates from "../xfdcloser-src/Controllers/Tasks/RemoveMergeTemplates";
+import TaskItem from "../xfdcloser-src/Models/TaskItem";
 
 const fixtures = require("./fixtures/removeMergeTemplates.json");
 
@@ -29,9 +30,11 @@ describe("RemoveMergeTemplates.doTask", function() {
 			venue: {type: "afd"},
 			discussion: {
 				discussionPageName: "Wikipedia:Articles for deletion/Nomination",
+				discussionPageLink: "Wikipedia:Articles for deletion/Nomination",
 				redirects: {resolveOne: pageName => pageName},
 				pages: ["Foo", "Bar", "Missing"]
 			},
+			result: {getResultText: () => "merge"},
 			steps: { completed: 0, skipped: 0, failed: 0 },
 			errors: [],
 			warnings: [],
@@ -51,7 +54,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 			},
 			setTotalSteps(total) { this.total = total; },
 			setDoing() { this.doing = true; },
-			getEditSummary() { return "Closing discussion"; },
+			getEditSummary: TaskItem.prototype.getEditSummary,
 			trackStep(type) { this.steps[type || "completed"]++; },
 			addError(error) { this.errors.push(error); },
 			addWarning(warning) { this.warnings.push(warning); },
@@ -94,13 +97,16 @@ describe("RemoveMergeTemplates.doTask", function() {
 
 	it("checks backlinks for non-merge outcomes using the source and nomination names", function() {
 		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "keep"}];
+		model.result.getResultText = () => "keep";
 		controller.api.queryWithContinue = () => $.Deferred().resolve({backlinks: [{title: "Draft:Example"}]});
 		controller.api.editWithRetry = (titles, params, transform) => {
 			assert.deepStrictEqual(titles, ["Draft:Example"]);
-			assert.strictEqual(transform({
+			const edit = transform({
 				title: "Draft:Example",
 				content: "{{Merge|Foo}}\n[[Wikipedia:Articles for deletion/Nomination]]"
-			}).text, "[[Wikipedia:Articles for deletion/Nomination]]");
+			});
+			assert.strictEqual(edit.text, "[[Wikipedia:Articles for deletion/Nomination]]");
+			assert.strictEqual(edit.summary, "Removing merge template(s) because [[Wikipedia:Articles for deletion/Nomination]] closed as keep");
 			assert.strictEqual(transform({
 				title: "Draft:Example",
 				content: "{{Merge|discussion=Wikipedia:Articles for deletion/Nomination}}\nText"
@@ -176,7 +182,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 			assert.strictEqual(targetEdits.length, 2);
 			assert.strictEqual(targetEdits[1].text, "Updated");
 			assert.strictEqual(targetEdits[1].basetimestamp, "revision2");
-			assert.strictEqual(targetEdits[1].summary, "Closing discussion - removing merge templates");
+			assert.strictEqual(targetEdits[1].summary, "Removing merge template(s) because [[Wikipedia:Articles for deletion/Nomination]] closed as merge");
 			assert.strictEqual(targetEdits[1].tags, "XFDcloser");
 			assert.ok(!edits.some(edit => ["Foo", "Bar", "Missing"].includes(edit.title)));
 		});
