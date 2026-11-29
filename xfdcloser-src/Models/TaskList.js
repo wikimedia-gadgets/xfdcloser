@@ -120,12 +120,38 @@ class TaskList {
 				);
 			}
 		}
-
-		// AFD - remove merge templates.
-		// AFD and MFD - add merge templates.
-		// Always do the removeMergeTask first, and the addMergeTask second. The order is important so that we don't go removing the recently added merge templates.
-		const removeMergeTask = this.removeMergeTemplates(resultsbyPage, tasks);
-		this.addMergeTemplates(resultsbyPage, tasks, removeMergeTask);
+	
+		// Merge (not holding cell)
+		const mergeActionPageResults = resultsbyPage.filter(result => {
+			const optionValues = this.options.getOptionValues(result.selectedResultName);
+			return optionValues && optionValues.action === "mergeAndUpdate";
+		});
+		if ( mergeActionPageResults.length ) {
+			const addMergeTask = new TaskItem({
+				taskName: "AddMergeTemplates",
+				relaventPageNames: mergeActionPageResults.map(result => result.pageName),
+				discussion: this.discussion,
+				result: this.result,
+				options: this.options
+			});
+			const removeMergePageResults = this.discussion.venue.type === "afd"
+				? mergeActionPageResults.filter(result => result.selectedResultName === "merge")
+				: [];
+			if ( removeMergePageResults.length ) {
+				const removeMergeTask = new TaskItem({
+					taskName: "RemoveMergeTemplates",
+					relaventPageNames: removeMergePageResults.map(result => result.pageName),
+					discussion: this.discussion,
+					result: this.result,
+					options: this.options
+				});
+				// Always do RemoveMergeTemplates first and AddMergeTemplates second, so that our new merge templates don't get erased.
+				// TaskItemControllers are executed synchronously, therefore we can control the order here and also avoid race conditions.
+				tasks.push(removeMergeTask);
+				addMergeTask.setPrecedingTask(removeMergeTask, "finished");
+			}
+			tasks.push(addMergeTask);
+		}
 	
 		// Disambiguate
 		const disambigPageResults =  resultsbyPage.filter(result => {
@@ -258,40 +284,6 @@ class TaskList {
 			}
 		});
 		return tasks;
-	}
-
-	removeMergeTemplates(resultsbyPage, tasks) {
-		if ( this.discussion.venue.type === "afd" ) {
-			const removeMergeTask = new TaskItem({
-				taskName: "RemoveMergeTemplates",
-				relaventPageNames: resultsbyPage.map(result => result.pageName),
-				discussion: this.discussion,
-				result: this.result,
-				options: this.options
-			});
-			tasks.push(removeMergeTask);
-			return removeMergeTask;
-		}
-	}
-
-	addMergeTemplates(resultsbyPage, tasks, removeMergeTask) {
-		const mergeActionPageResults = resultsbyPage.filter(result => {
-			const optionValues = this.options.getOptionValues(result.selectedResultName);
-			return optionValues && optionValues.action === "mergeAndUpdate";
-		});
-		if ( mergeActionPageResults.length ) {
-			const addMergeTask = new TaskItem({
-				taskName: "AddMergeTemplates",
-				relaventPageNames: mergeActionPageResults.map(result => result.pageName),
-				discussion: this.discussion,
-				result: this.result,
-				options: this.options
-			});
-			if ( removeMergeTask ) {
-				addMergeTask.setPrecedingTask(removeMergeTask, "finished");
-			}
-			tasks.push(addMergeTask);
-		}
 	}
 
 	makeItemsForRelist() {
