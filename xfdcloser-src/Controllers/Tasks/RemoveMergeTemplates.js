@@ -97,7 +97,12 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		this.model.setTotalSteps(pages.length);
 		const transform = page => {
 			if ( this.model.aborted ) return rejection("aborted");
-			if ( page.missing ) return rejection("doesNotExist");
+			if ( page.missing ) return rejection("skippedMissingPage");
+			const revision = page.revisions && page.revisions[0];
+			if ( !revision || !Number.isSafeInteger(revision.revid) || revision.revid <= 0 ) {
+				return rejection("missingBaseRevision");
+			}
+			if ( typeof page.content !== "string" ) return rejection("missingBaseContent");
 
 			const sourcesToCheck = backlinkTitles.has(page.title) ? backlinkSourcePages : sourcePages;
 			let text = page.content;
@@ -109,20 +114,25 @@ export default class RemoveMergeTemplates extends TaskItemController {
 				);
 			}
 			if ( text === page.content ) return rejection("skippedNoneFound");
-			return { text, summary: this.model.getEditSummary({prefix: "Removing merge template(s) because"}) };
+			return {
+				text,
+				summary: this.model.getEditSummary({prefix: "Removing merge template(s) because"}),
+				baserevid: revision.revid,
+				nocreate: 1
+			};
 		};
 		let edits = $.Deferred().resolve().promise();
-		for (let i = 0; i < pages.length; i += 50) {
-			const batch = pages.slice(i, i + 50);
+		for (const pageName of pages) {
 			edits = edits.then(() => {
 				if ( this.model.aborted ) return rejection("aborted");
+				// Don't batch fetch wikitext here. Fetch wikitext individually for each page in the loop. While it is tempting to batch this for speed reasons, it caused RemoveMergeTemplates to undo some XFDcloser edits in previous steps, such as recreating deleted pages and undoing freshly placed redirects.
 				return this.api.editWithRetry(
-					batch,
-					null,
+					pageName,
+					{rvprop: "ids|content|timestamp"},
 					transform,
 					() => this.model.trackStep(),
 					(code, error, title) => {
-						if ( code === "skippedNoneFound" ) {
+						if ( code === "skippedNoneFound" || code === "skippedMissingPage" || code === "missingtitle" ) {
 							this.model.trackStep("skipped");
 						} else {
 							this.handlePageError(code, error, title);

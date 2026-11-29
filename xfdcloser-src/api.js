@@ -47,6 +47,10 @@ class API extends mw.Api {
 						starttimestamp: starttime
 					};
 					const query = { ...baseQuery, ...editParams };
+					if ( editParams.baserevid !== undefined ) {
+						// A basetimestamp would cause MediaWiki to ignore conflicts with our own edits.
+						delete query.basetimestamp;
+					}
 					const doEdit = isRetry => {
 						return this.postWithToken("csrf", query).then(
 							data => {

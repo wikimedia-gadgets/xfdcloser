@@ -19,7 +19,24 @@ describe("RemoveMergeTemplates.removeMergeTemplatesFromWikicode", function() {
 				expectedWikicode
 			);
 		});
+
 	}
+});
+
+describe("editWithRetry conflict protection", function() {
+	it("retains timestamp-based protection for callers that do not provide a revision ID", function() {
+		const api = Object.create(API);
+		api.get = () => $.Deferred().resolve({
+			curtimestamp: "start",
+			query: {pages: [{title: "Foo", revisions: [{timestamp: "base", slots: {main: {content: "old"}}}]}]}
+		});
+		api.postWithToken = (token, query) => {
+			assert.strictEqual(query.basetimestamp, "base");
+			assert.strictEqual(query.starttimestamp, "start");
+			return $.Deferred().resolve({edit: {result: "Success"}});
+		};
+		return api.editWithRetry("Foo", null, () => ({text: "new"}));
+	});
 });
 
 describe("RemoveMergeTemplates.doTask", function() {
@@ -78,13 +95,15 @@ describe("RemoveMergeTemplates.doTask", function() {
 			}
 			return $.Deferred().resolve({query: {backlinks: [{title: "Draft:Other page"}, {title: "Another_page"}]}});
 		};
-		controller.api.editWithRetry = (titles, params, transform) => {
-			assert.deepStrictEqual(titles, ["Target", "Missing target", "Draft:Other page", "Another page"]);
+		const titles = [];
+		controller.api.editWithRetry = (title, params, transform) => {
+			titles.push(title);
 			const content = "{{Merge from|Foo|discussion=Wikipedia:Articles for deletion/Nomination}}\nText";
-			assert.strictEqual(transform({content}).text, "Text");
+			assert.strictEqual(transform({content, revisions: [{revid: 1}]}).text, "Text");
 			return $.Deferred().resolve();
 		};
 		return controller.doTask().then(() => {
+			assert.deepStrictEqual(titles, ["Target", "Missing target", "Draft:Other page", "Another page"]);
 			assert.strictEqual(queries.length, 2);
 			assert.strictEqual(queries[0].list, "backlinks");
 			assert.strictEqual(queries[0].bltitle, "Wikipedia:Articles for deletion/Nomination");
@@ -99,16 +118,18 @@ describe("RemoveMergeTemplates.doTask", function() {
 		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "keep"}];
 		model.result.getResultText = () => "keep";
 		controller.api.queryWithContinue = () => $.Deferred().resolve({backlinks: [{title: "Draft:Example"}]});
-		controller.api.editWithRetry = (titles, params, transform) => {
-			assert.deepStrictEqual(titles, ["Draft:Example"]);
+		controller.api.editWithRetry = (title, params, transform) => {
+			assert.strictEqual(title, "Draft:Example");
 			const edit = transform({
 				title: "Draft:Example",
+				revisions: [{revid: 1}],
 				content: "{{Merge|Foo}}\n[[Wikipedia:Articles for deletion/Nomination]]"
 			});
 			assert.strictEqual(edit.text, "[[Wikipedia:Articles for deletion/Nomination]]");
 			assert.strictEqual(edit.summary, "Removing merge template(s) because [[Wikipedia:Articles for deletion/Nomination]] closed as keep");
 			assert.strictEqual(transform({
 				title: "Draft:Example",
+				revisions: [{revid: 1}],
 				content: "{{Merge|discussion=Wikipedia:Articles for deletion/Nomination}}\nText"
 			}).text, "Text");
 			return $.Deferred().resolve();
@@ -116,27 +137,42 @@ describe("RemoveMergeTemplates.doTask", function() {
 		return controller.doTask();
 	});
 
-	it("edits large backlink lists in sequential batches of at most 50 pages", function() {
-		controller.api.queryWithContinue = () => $.Deferred().resolve({
-			backlinks: Array.from({length: 101}, (_, i) => ({title: `Backlink ${i}`}))
-		});
-		const batches = [];
-		let inProgress = false;
-		controller.api.editWithRetry = titles => {
-			assert.strictEqual(inProgress, false);
-			inProgress = true;
-			batches.push(titles);
-			const deferred = $.Deferred();
-			setTimeout(() => {
-				inProgress = false;
-				deferred.resolve();
-			}, 0);
-			return deferred.promise();
+	it("fetches each page after the previous edit finishes", function() {
+		model.getPageResults = () => [
+			{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "First"},
+			{pageName: "Gone", selectedResultName: "merge", getFormattedTarget: () => "Deleted"},
+			{pageName: "Bar", selectedResultName: "merge", getFormattedTarget: () => "Second"}
+		];
+		const pages = {
+			First: {revid: 1, content: "{{Merge|Foo}}\nFirst page"},
+			Second: {revid: 2, content: "{{Merge|Foo}}\nOld second page"}
+		};
+		const calls = [];
+		controller.api.get = query => {
+			const title = query.titles;
+			calls.push(`read ${title}`);
+			if ( title === "Deleted" ) {
+				return $.Deferred().resolve({curtimestamp: "start", query: {pages: [{title, missing: true}]}});
+			}
+			const page = pages[title];
+			return $.Deferred().resolve({
+				curtimestamp: "start",
+				query: {pages: [{title, revisions: [{revid: page.revid, timestamp: "base", slots: {main: {content: page.content}}}]}]}
+			});
+		};
+		controller.api.postWithToken = (token, query) => {
+			calls.push(`write ${query.title}`);
+			if ( query.title === "First" ) {
+				pages.Second = {revid: 3, content: "{{Merge|Foo}}\nFresh second page"};
+			} else {
+				assert.strictEqual(query.baserevid, 3);
+				assert.strictEqual(query.text, "Fresh second page");
+			}
+			return $.Deferred().resolve({edit: {result: "Success"}});
 		};
 		return controller.doTask().then(() => {
-			assert.deepStrictEqual(batches.map(batch => batch.length), [50, 50, 3]);
-			assert.strictEqual(model.total, 103);
-			assert.strictEqual(new Set(batches.flat()).size, 103);
+			assert.deepStrictEqual(calls, ["read First", "write First", "read Deleted", "read Second", "write Second"]);
+			assert.deepStrictEqual(model.steps, {completed: 2, skipped: 1, failed: 0});
 		});
 	});
 
@@ -150,7 +186,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 		);
 	});
 
-	it("fetches each target, removes its merge templates, retries conflicts, and reports missing pages", function() {
+	it("fetches each target, removes its merge templates, retries conflicts, and skips missing pages", function() {
 		let targetReads = 0;
 		const edits = [];
 		const getPage = title => {
@@ -158,9 +194,10 @@ describe("RemoveMergeTemplates.doTask", function() {
 			const content = "{{Being merged from|Foo|discussion=Wikipedia:Articles for deletion/Nomination}}\n" +
 				"{{Being merged from|Bar|discussion=Wikipedia:Articles for deletion/Nomination}}\n" +
 				`${++targetReads === 1 ? "Original" : "Updated"}`;
-			return {title, revisions: [{timestamp: `revision${targetReads}`, slots: {main: {content}}}]};
+			return {title, revisions: [{revid: targetReads, timestamp: `revision${targetReads}`, slots: {main: {content}}}]};
 		};
 		controller.api.get = query => {
+			assert.strictEqual(query.rvprop, "ids|content|timestamp");
 			const titles = Array.isArray(query.titles) ? query.titles : [query.titles];
 			return $.Deferred().resolve({curtimestamp: "start", query: {pages: titles.map(getPage)}});
 		};
@@ -176,15 +213,86 @@ describe("RemoveMergeTemplates.doTask", function() {
 			assert.strictEqual(model.name, "Removing merge templates");
 			assert.strictEqual(model.total, 2);
 			assert.strictEqual(model.doing, true);
-			assert.deepStrictEqual(model.steps, {completed: 1, skipped: 0, failed: 1});
-			assert.ok(model.errors[0].includes("Missing target"));
+			assert.deepStrictEqual(model.steps, {completed: 1, skipped: 1, failed: 0});
+			assert.deepStrictEqual(model.errors, []);
 			const targetEdits = edits.filter(edit => edit.title === "Target");
 			assert.strictEqual(targetEdits.length, 2);
 			assert.strictEqual(targetEdits[1].text, "Updated");
-			assert.strictEqual(targetEdits[1].basetimestamp, "revision2");
+			assert.strictEqual(targetEdits[1].baserevid, 2);
+			assert.ok(!("basetimestamp" in targetEdits[1]));
+			assert.strictEqual(targetEdits[1].nocreate, 1);
 			assert.strictEqual(targetEdits[1].summary, "Removing merge template(s) because [[Wikipedia:Articles for deletion/Nomination]] closed as merge");
 			assert.strictEqual(targetEdits[1].tags, "XFDcloser");
 			assert.ok(!edits.some(edit => ["Foo", "Bar", "Missing"].includes(edit.title)));
+		});
+	});
+
+	for (const redirectContainsTemplate of [false, true]) {
+		it(`re-reads a same-user redirect after a conflict (${redirectContainsTemplate ? "with" : "without"} a template)`, function() {
+			model.getPageResults = () => [{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "Foo"}];
+			let current = {revid: 10, content: "{{Merge|Foo}}\nOld article"};
+			const writes = [];
+			let reads = 0;
+			controller.api.get = query => {
+				assert.strictEqual(query.rvprop, "ids|content|timestamp");
+				reads++;
+				const revision = {revid: current.revid, timestamp: "same-second", slots: {main: {content: current.content}}};
+				return $.Deferred().resolve({curtimestamp: "start", query: {pages: [{title: "Foo", revisions: [revision]}]}});
+			};
+			controller.api.postWithToken = (token, query) => {
+				writes.push(query);
+				if ( writes.length === 1 ) {
+					current = {revid: 11, content: "#REDIRECT [[ABC]]" + (redirectContainsTemplate ? "\n{{Merge|Foo}}" : "")};
+				}
+				if ( query.baserevid !== current.revid && !("basetimestamp" in query) ) {
+					return $.Deferred().reject("editconflict");
+				}
+				current.content = query.text;
+				return $.Deferred().resolve({edit: {result: "Success"}});
+			};
+			return controller.doTask().then(() => {
+				assert.strictEqual(reads, 2);
+				assert.deepStrictEqual(writes.map(write => write.baserevid), redirectContainsTemplate ? [10, 11] : [10]);
+				assert.ok(writes.every(write => !("basetimestamp" in write)));
+				assert.strictEqual(current.content, "#REDIRECT [[ABC]]");
+				assert.deepStrictEqual(model.steps, {completed: redirectContainsTemplate ? 1 : 0, skipped: redirectContainsTemplate ? 0 : 1, failed: 0});
+			});
+		});
+	}
+
+	it("does not recreate a page deleted after its revision was fetched", function() {
+		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "Foo"}];
+		controller.api.get = () => $.Deferred().resolve({
+			curtimestamp: "start",
+			query: {pages: [{title: "Foo", revisions: [{revid: 10, timestamp: "revision", slots: {main: {content: "{{Merge|Foo}}\nOld article"}}}]}]}
+		});
+		let recreated = false;
+		let attempts = 0;
+		controller.api.postWithToken = (token, query) => {
+			attempts++;
+			if ( query.nocreate ) return $.Deferred().reject("missingtitle");
+			recreated = true;
+			return $.Deferred().resolve({edit: {result: "Success"}});
+		};
+		return controller.doTask().then(() => {
+			assert.strictEqual(attempts, 1);
+			assert.strictEqual(recreated, false);
+			assert.deepStrictEqual(model.steps, {completed: 0, skipped: 1, failed: 0});
+			assert.deepStrictEqual(model.errors, []);
+		});
+	});
+
+	it("does not edit when the API omits the base revision ID", function() {
+		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "Foo"}];
+		controller.api.get = () => $.Deferred().resolve({
+			curtimestamp: "start",
+			query: {pages: [{title: "Foo", revisions: [{timestamp: "revision", slots: {main: {content: "{{Merge|Foo}}"}}}]}]}
+		});
+		controller.api.postWithToken = () => { throw new Error("Missing revision ID should not be saved"); };
+		controller.logError = () => {};
+		return controller.doTask().then(() => {
+			assert.deepStrictEqual(model.steps, {completed: 0, skipped: 0, failed: 1});
+			assert.ok(model.errors[0].includes("missingBaseRevision"));
 		});
 	});
 
@@ -197,15 +305,20 @@ describe("RemoveMergeTemplates.doTask", function() {
 				throw new Error("Unrelated outcome should not have a target");
 			}}
 		];
-		controller.api.editWithRetry = (titles, params, transform) => {
-			assert.deepStrictEqual(titles, ["Shared target", "Other target"]);
-			assert.strictEqual(transform({
-				content: "{{Merge from|Foo}}\n{{Merge from|Bar}}\n{{Merge from|Ignored}}\nText"
-			}).text, "{{Merge from|Ignored}}\nText");
-			assert.strictEqual(transform({content: "{{Merge from|Baz}}\nText"}).text, "Text");
+		const titles = [];
+		controller.api.editWithRetry = (title, params, transform) => {
+			titles.push(title);
+			const content = title === "Shared target"
+				? "{{Merge from|Foo}}\n{{Merge from|Bar}}\n{{Merge from|Ignored}}\nText"
+				: "{{Merge from|Baz}}\nText";
+			assert.strictEqual(transform({revisions: [{revid: 1}], content}).text,
+				title === "Shared target" ? "{{Merge from|Ignored}}\nText" : "Text");
 			return $.Deferred().resolve();
 		};
-		return controller.doTask().then(() => assert.strictEqual(model.total, 2));
+		return controller.doTask().then(() => {
+			assert.deepStrictEqual(titles, ["Shared target", "Other target"]);
+			assert.strictEqual(model.total, 2);
+		});
 	});
 
 	it("skips when no relevant outcomes are found", function() {
@@ -232,8 +345,8 @@ describe("RemoveMergeTemplates.doTask", function() {
 			{pageName: "Bar", selectedResultName: "redirect", getFormattedTarget: () => "Target"}
 		];
 		model.options.getOptionValues = result => ({action: result === "merge" ? "noActions" : "redirectAndUpdate"});
-		controller.api.editWithRetry = titles => {
-			assert.deepStrictEqual(titles, ["Target"]);
+		controller.api.editWithRetry = title => {
+			assert.strictEqual(title, "Target");
 			return $.Deferred().resolve();
 		};
 		return controller.doTask();
@@ -243,7 +356,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "Foo"}];
 		controller.api.get = () => $.Deferred().resolve({
 			curtimestamp: "start",
-			query: {pages: [{title: "Foo", revisions: [{timestamp: "revision", slots: {main: {content: "No templates"}}}]}]}
+			query: {pages: [{title: "Foo", revisions: [{revid: 1, timestamp: "revision", slots: {main: {content: "No templates"}}}]}]}
 		});
 		controller.api.postWithToken = () => { throw new Error("Unchanged page should not be saved"); };
 		return controller.doTask().then(() => {

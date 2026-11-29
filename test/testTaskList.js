@@ -146,19 +146,22 @@ describe("TaskListModel", function() {
 		assert.deepStrictEqual(remove.pageNames, ["Foo"]);
 		const controller = Object.create(RemoveMergeTemplates.prototype);
 		controller.model = remove;
+		const titles = [];
 		controller.api = {
 			queryWithContinue: () => $.Deferred().resolve({backlinks: [{title: "Draft:Example"}]}),
-			editWithRetry: (titles, params, transform) => {
-				assert.deepStrictEqual(titles, ["Target", "Draft:Example"]);
+			editWithRetry: (title, params, transform) => {
+				titles.push(title);
+				if ( title !== "Draft:Example" ) return $.Deferred().resolve();
 				const edit = transform({
 					title: "Draft:Example",
+					revisions: [{revid: 1}],
 					content: "{{Merge|Bar}}\n{{Merge|Bar|discuss=Wikipedia:Articles for deletion/Foo}}\n{{Merge|Foo}}\nText"
 				});
 				assert.strictEqual(edit.text, "{{Merge|Bar}}\nText");
 				return $.Deferred().resolve();
 			}
 		};
-		return controller.doTask();
+		return controller.doTask().then(() => assert.deepStrictEqual(titles, ["Target", "Draft:Example"]));
 	});
 	it("marks removal as skipped rather than failed for a keep outcome", function() {
 		result.singleModeResult.setSelectedResultName("keep");
