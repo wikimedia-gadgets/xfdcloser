@@ -262,9 +262,14 @@ class TaskList {
 
 	removeMergeTemplates(resultsbyPage, tasks) {
 		if ( this.discussion.venue.type === "afd" ) {
+			const enabledResults = resultsbyPage.filter(result => {
+				const optionValues = this.options.getOptionValues(result.selectedResultName);
+				return optionValues && optionValues.removeMergeTemplates;
+			});
+			if ( !enabledResults.length ) return;
 			const removeMergeTask = new TaskItem({
 				taskName: "RemoveMergeTemplates",
-				relaventPageNames: resultsbyPage.map(result => result.pageName),
+				relaventPageNames: enabledResults.map(result => result.pageName),
 				discussion: this.discussion,
 				result: this.result,
 				options: this.options

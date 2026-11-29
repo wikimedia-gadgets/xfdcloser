@@ -121,7 +121,13 @@ export default class RemoveMergeTemplates extends TaskItemController {
 					null,
 					transform,
 					() => this.model.trackStep(),
-					(code, error, title) => this.handlePageError(code, error, title)
+					(code, error, title) => {
+						if ( code === "skippedNoneFound" ) {
+							this.model.trackStep("skipped");
+						} else {
+							this.handlePageError(code, error, title);
+						}
+					}
 				).catch((errortype, code, error) => this.handleOverallError(errortype, code, error));
 			});
 		}

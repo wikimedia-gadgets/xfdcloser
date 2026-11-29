@@ -487,14 +487,9 @@ const actions = [
 		name: "disambiguateAndUpdate"
 	},
 	{
-		label: "Add and remove merge templates, tag talk pages",
-		name: "mergeAndUpdate",
-		venues: ["afd"]
-	},
-	{
 		label: "Add merge templates, tag talk pages",
 		name: "mergeAndUpdate",
-		venues: ["mfd"]
+		venues: ["afd", "mfd"]
 	},
 	{
 		label: "No automated actions",
@@ -576,6 +571,14 @@ const options = [
 		venues: ["afd"],
 		items: rcats,
 		value: ["{{R to related topic}}"]
+	},
+	{
+		name: "removeMergeTemplates",
+		label: "Remove merge templates",
+		type: "toggleSwitch",
+		venues: ["afd"],
+		independentOfAction: true,
+		value: true
 	}
 ];
 
@@ -680,13 +683,13 @@ const getRelevantActions = function(venueType, userIsSysop, result) {
 /**
  * @param {String} venueType type of venue, e.g. "afd"
  * @param {Boolean} userIsSysop
- * @param {String} result
- * @returns {Object[]} relevant actions with only relevant options
+ * @param {Object[]} actions
+ * @returns {Object[]} relevant options for the actions and venue
  */
 const getRelevantOptions = function(venueType, userIsSysop, actions) {
 	const actionOptions = actions.flatMap(action => action.options || []);
 	return options.filter(option => (
-		actionOptions.includes(option.name) && isRelevant(venueType, userIsSysop)(option)
+		(actionOptions.includes(option.name) || option.independentOfAction) && isRelevant(venueType, userIsSysop)(option)
 	)).map(option => ({...option})); // Make copies of objects, so the originals here are not touched
 };
 

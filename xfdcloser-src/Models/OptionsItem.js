@@ -47,10 +47,13 @@ class OptionsItem {
 	}
 	get options() {
 		const selectedAction = this.selectedAction;
-		if ( !selectedAction || !selectedAction.options || !selectedAction.options.length ) {
+		if ( !selectedAction ) {
 			return [];
 		}
-		return this._options.filter(option => selectedAction.options.includes(option.name));
+		return this._options.filter(option =>
+			(selectedAction.options && selectedAction.options.includes(option.name)) ||
+			(option.independentOfAction && selectedAction.name !== "noActions")
+		);
 	}
 	
 	get isValid() {

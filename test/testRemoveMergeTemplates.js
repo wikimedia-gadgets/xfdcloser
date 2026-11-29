@@ -239,7 +239,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 		return controller.doTask();
 	});
 
-	it("skips unchanged pages without saving", function() {
+	it("skips unchanged pages without saving or warning", function() {
 		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "merge", getFormattedTarget: () => "Foo"}];
 		controller.api.get = () => $.Deferred().resolve({
 			curtimestamp: "start",
@@ -248,7 +248,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 		controller.api.postWithToken = () => { throw new Error("Unchanged page should not be saved"); };
 		return controller.doTask().then(() => {
 			assert.deepStrictEqual(model.steps, {completed: 0, skipped: 1, failed: 0});
-			assert.ok(model.warnings[0].includes("Foo"));
+			assert.deepStrictEqual(model.warnings, []);
 		});
 	});
 
