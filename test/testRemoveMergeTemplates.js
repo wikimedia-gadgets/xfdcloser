@@ -51,7 +51,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 				redirects: {resolveOne: pageName => pageName},
 				pages: ["Foo", "Bar", "Missing"]
 			},
-			result: {getResultText: () => "merge"},
+			result: {getResultText: () => "merge", getResultsByPage: () => model.getPageResults()},
 			steps: { completed: 0, skipped: 0, failed: 0 },
 			errors: [],
 			warnings: [],
@@ -135,6 +135,25 @@ describe("RemoveMergeTemplates.doTask", function() {
 			return $.Deferred().resolve();
 		};
 		return controller.doTask();
+	});
+
+	it("does not edit pages that are being deleted or redirected, but still edits redirect targets", function() {
+		model.options.getOptionValues = name => ({action: {delete: "deletePages", redirect: "redirectAndUpdate", keep: "updatePages"}[name]});
+		model.getPageResults = () => [
+			{pageName: "Foo", selectedResultName: "delete"},
+			{pageName: "Bar", selectedResultName: "redirect", getFormattedTarget: () => "Target"},
+			{pageName: "Baz_page", selectedResultName: "keep"}
+		];
+		model.discussion.redirects.resolveOne = pageName => pageName === "Baz_page" ? "Baz page" : pageName;
+		controller.api.queryWithContinue = () => $.Deferred().resolve({backlinks: [{title: "Foo"}, {title: "Bar"}, {title: "Baz page"}, {title: "Other"}]});
+		const titles = [];
+		controller.api.editWithRetry = title => {
+			titles.push(title);
+			return $.Deferred().resolve();
+		};
+		return controller.doTask().then(() => {
+			assert.deepStrictEqual(titles, ["Target", "Baz page", "Other"]);
+		});
 	});
 
 	it("fetches each page after the previous edit finishes", function() {

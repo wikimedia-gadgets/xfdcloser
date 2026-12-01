@@ -35,12 +35,30 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		this.model.setDoing();
 
 		// Get backlink pages. Return the combined page list and source metadata.
+		const excludedPages = this.getPagesBeingDeletedOrRedirected();
 		return this.getBacklinkPages().then(backlinkPages => ({
-			pages: uniqueArray([...targetPages, ...backlinkPages]),
+			pages: uniqueArray([...targetPages, ...backlinkPages]).filter(page => !excludedPages.has(page)),
 			backlinkTitles: new Set(backlinkPages),
 			sourcePages,
 			backlinkSourcePages
 		}));
+	}
+
+	/**
+	 * Pages that are deleted or turned into redirects by this close. Editing them is pointless, and risks recreating a deleted page or overwriting a fresh redirect. Redirect targets are not included.
+	 * @returns {Set<String>} normalized page titles
+	 */
+	getPagesBeingDeletedOrRedirected() {
+		const excluded = new Set();
+		for (const pageResult of this.model.result.getResultsByPage()) {
+			const action = this.model.options.getOptionValues(pageResult.selectedResultName)?.action;
+			if ( action !== "deletePages" && action !== "redirectAndUpdate" ) continue;
+			const names = [pageResult.pageName, this.model.discussion.redirects.resolveOne(pageResult.pageName)];
+			for (const name of names) {
+				excluded.add(mw.Title.newFromText(name).getPrefixedText());
+			}
+		}
+		return excluded;
 	}
 
 	/**

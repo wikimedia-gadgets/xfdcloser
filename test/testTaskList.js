@@ -64,6 +64,13 @@ describe("TaskListModel", function() {
 
 		tasks[0].trackStep();
 		tasks[0].setDone();
+		assert.strictEqual(remove.starting, false);
+		assert.strictEqual(add.starting, false);
+
+		tasks.filter(task => task !== remove && task !== add).forEach(task => {
+			task.trackStep();
+			task.setDone();
+		});
 		assert.strictEqual(remove.starting, true);
 		assert.strictEqual(add.starting, false);
 
@@ -71,6 +78,20 @@ describe("TaskListModel", function() {
 		remove.setDone();
 		assert.strictEqual(add.canProceed(), true);
 		assert.strictEqual(add.starting, true);
+	});
+	it("makes the removal task wait for every other task except adding", function() {
+		result.singleModeResult.setSelectedResultName("delete");
+		const tasks = model.makeItemsForClose();
+		const remove = tasks.find(task => task.taskName === "RemoveMergeTemplates");
+		assert.strictEqual(tasks[tasks.length - 1], remove);
+		const others = tasks.slice(0, -1);
+		assert.ok(others.length > 1);
+		others.forEach(task => {
+			assert.strictEqual(remove.canProceed(), false);
+			task.trackStep();
+			task.setDone();
+		});
+		assert.strictEqual(remove.canProceed(), true);
 	});
 	it("starts adding after the removal task fails", function() {
 		result.singleModeResult.setSelectedResultName("merge");

@@ -42,6 +42,7 @@ class TaskItem {
 		this.done = false;
 		this.aborted = false;
 		this.failed = false;
+		this.additionalPrecedingTasks = [];
 	}
 	get name() {
 		return this.taskName;
@@ -189,6 +190,15 @@ class TaskItem {
 		this.precedingTask = { task, requiredState };
 		task.connect(this, { "update": "onPrecedingTaskUpdate"});
 	}
+	/**
+	 * Require an additional task to reach a state before this task can proceed, on top of the one set by setPrecedingTask
+	 * @param {TaskItem} task
+	 * @param {String} requiredState
+	 */
+	addPrecedingTask(task, requiredState) {
+		this.additionalPrecedingTasks.push({ task, requiredState });
+		task.connect(this, { "update": "onPrecedingTaskUpdate"});
+	}
 	onPrecedingTaskUpdate() {
 		if (this.canProceed()) {
 			this.start();
@@ -196,11 +206,10 @@ class TaskItem {
 		this.emit("update");
 	}
 	canProceed() {
-		if ( !this.precedingTask ) {
-			return true;
-		}
-		const { task, requiredState } = this.precedingTask;
-		return !!task[requiredState];
+		const allPrecedingTasks = this.precedingTask
+			? [this.precedingTask, ...this.additionalPrecedingTasks]
+			: this.additionalPrecedingTasks;
+		return allPrecedingTasks.every(({ task, requiredState }) => !!task[requiredState]);
 	} 
 	start() {
 		if ( this.starting ) return false;

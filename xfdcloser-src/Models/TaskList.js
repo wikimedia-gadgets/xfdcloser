@@ -121,12 +121,6 @@ class TaskList {
 			}
 		}
 
-		// AFD - remove merge templates.
-		// AFD and MFD - add merge templates.
-		// Always do the removeMergeTask first, and the addMergeTask second. The order is important so that we don't go removing the recently added merge templates.
-		const removeMergeTask = this.removeMergeTemplates(resultsbyPage, tasks);
-		this.addMergeTemplates(resultsbyPage, tasks, removeMergeTask);
-	
 		// Disambiguate
 		const disambigPageResults =  resultsbyPage.filter(result => {
 			const optionValues = this.options.getOptionValues(result.selectedResultName);
@@ -252,11 +246,22 @@ class TaskList {
 			}
 		}
 
+		// AFD - remove merge templates.
+		// AFD and MFD - add merge templates.
+		// Always do the removeMergeTask first, and the addMergeTask second. The order is important so that we don't go removing the recently added merge templates.
+		const otherTasks = [...tasks];
+		const removeMergeTask = this.removeMergeTemplates(resultsbyPage, tasks);
+		this.addMergeTemplates(resultsbyPage, tasks, removeMergeTask);
+
 		tasks.slice(1).forEach(task => {
 			if ( !task.precedingTask ) {
 				task.setPrecedingTask(closeDiscussionTask, "done");
 			}
 		});
+		// RemoveMergeTemplates edits pages that other tasks may be deleting or editing, so it only starts once every other task (except AddMergeTemplates, which must follow it) is finished.
+		if ( removeMergeTask ) {
+			otherTasks.slice(1).forEach(task => removeMergeTask.addPrecedingTask(task, "finished"));
+		}
 		return tasks;
 	}
 
