@@ -44,6 +44,9 @@
     "url": "https://github.com/wikimedia-gadgets/xfdcloser.git"
   },
   "license": "(MIT OR CC-BY-4.0)",
+  "engines": {
+    "node": ">=26"
+  },
   "devDependencies": {
     "@babel/core": "^7.11.0",
     "@babel/eslint-parser": "^7.17.0",
@@ -60,7 +63,7 @@
     "jsdom": "^16.2.2",
     "jshint": "^2.13.4",
     "mediawiki-title": "^0.7.2",
-    "mocha": "^9.2.0",
+    "mocha": "^11.8.0",
     "mwn": "^2.0.4",
     "oojs": "^5.0.0",
     "prompt-sync": "^4.2.0",

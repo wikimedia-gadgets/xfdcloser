@@ -37,6 +37,7 @@ Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.w
 - A few other scripts are available, mostly helper scripts for the above rather than scripts to run by themselves.
 
 ### Tooling
+- **Node.js 26 or newer** and npm for development; CI uses Node.js 26
 - **eslint** for ES6 linting
 - **jshint** for ES5 linting ([ESLint doesn't support override for ecmaVersion](https://github.com/sindresorhus/eslint-config-xo/issues/16#issuecomment-190302577))
 - **stylelint** for CSS linting
