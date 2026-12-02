@@ -43,18 +43,18 @@
 }
 .xfdc-actioned-discussion { opacity: 0.5; }
 
-html.skin-theme-clientpref-night .xfdc-old .xfdc-action { background-color: #003300; }
+html.skin-theme-clientpref-night .xfdc-old .xfdc-action { background-color: #030; }
 html.skin-theme-clientpref-night .xfdc-notOld .xfdc-action { background-color: #4d0000; }
-html.skin-theme-clientpref-night .xfdc-unknownAge .xfdc-action { background-color: #333300; }
+html.skin-theme-clientpref-night .xfdc-unknownAge .xfdc-action { background-color: #330; }
 html.skin-theme-clientpref-night .xfdc-notOld.xfdc-relisted .xfdc-action { background-color: #4d2f00; }
 
 @media (prefers-color-scheme: dark) {
-	html.skin-theme-clientpref-os .xfdc-old .xfdc-action { background-color: #003300; }
+	html.skin-theme-clientpref-os .xfdc-old .xfdc-action { background-color: #030; }
 	html.skin-theme-clientpref-os .xfdc-notOld .xfdc-action { background-color: #4d0000; }
-	html.skin-theme-clientpref-os .xfdc-unknownAge .xfdc-action { background-color: #333300; }
+	html.skin-theme-clientpref-os .xfdc-unknownAge .xfdc-action { background-color: #330; }
 	html.skin-theme-clientpref-os .xfdc-notOld.xfdc-relisted .xfdc-action { background-color: #4d2f00; }
 }
 
 @media print {
-	.xfdc-action { display: none }
+	.xfdc-action { display: none; }
 }
