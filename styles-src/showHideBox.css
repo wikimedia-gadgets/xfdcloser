@@ -9,7 +9,7 @@
 	box-shadow: 0 2px 4px rgb(0 0 0 / 50%);
 	background-color: var(--background-color-warning-subtle, #fdf2d5);
 	color: inherit;
-	border: 1px solid #aaa;
+	border: 1px solid var(--border-color-base, #a2a9b1);
 	border-radius: 5px;
 	font-size: 85%;
 }
