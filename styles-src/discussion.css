@@ -31,7 +31,7 @@
 }
 
 /* Style actions based on detected age */
-.xfdc-old .xfdc-action { background-color: var(--background-color-option-green, #dff2eb); }
+.xfdc-old .xfdc-action { background-color: var(--background-color-option-lime, #e3f2e4); }
 .xfdc-notOld .xfdc-action { background-color: var(--background-color-option-red, #ffe9e5); }
 .xfdc-unknownAge .xfdc-action { background-color: var(--background-color-option-yellow, #fdf2d5); }
 .xfdc-notOld.xfdc-relisted .xfdc-action { background-color: var(--background-color-option-orange, #ffead4); }
