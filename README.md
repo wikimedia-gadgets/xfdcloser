@@ -11,9 +11,7 @@ Is available at [https://en.wikipedia.org/wiki/Wikipedia:XFDcloser](https://en.w
 - `dist\` contains the files that have been built from source files: "core" files that contain the bulk of the code, "loader" files that load the corresponding core file only if some basic checks pass, and CSS styles.
    - `dist\core.js` contains bundled and transpiled code, with a source map. Loaded when doing on-wiki testing (see "On-wiki testing" section below).
    - `dist\core.min.js` is the minified version of core.js.
-   - `dist\core-gadget.js` is the final version, including comments about it being a global gadget file. It is published to:
-      - [MediaWiki:Gadget-XFDcloser-core-beta.js](https://en.wikipedia.org/wiki/MediaWiki:Gadget-XFDcloser-core-beta.js) for beta testing.
-      - [MediaWiki:Gadget-XFDcloser-core.js](https://en.wikipedia.org/wiki/MediaWiki:Gadget-XFDcloser-core.js) to update the *live version* of the script, once the other versions have been adequately tested.
+   - `dist\core-gadget.js` is the final version, including comments about it being a global gadget file. It is published to [MediaWiki:Gadget-XFDcloser-core.js](https://en.wikipedia.org/wiki/MediaWiki:Gadget-XFDcloser-core.js) (the *live version* of the script), once it has been adequately tested.
    - `dist\loader-dev.js` is a loader for the testing the development version, used when doing on-wiki testing (see "On-wiki testing" section below).
    - `dist\loader-gadget.js` is a loader for the gadget version. It is published to [MediaWiki:Gadget-XFDcloser.js](https://en.wikipedia.org/wiki/MediaWiki:Gadget-XFDcloser.js) (the *live version* of the script), once the other versions have been adequately tested.
    - `dist\styles-gadget.css` is the stylesheet for the gadget version. It is published to [MediaWiki:Gadget-XFDcloser-core.css](https://en.wikipedia.org/wiki/MediaWiki:Gadget-XFDcloser-core.css) (the *live version* of the stylesheet).
@@ -79,9 +77,9 @@ As XFDcloser is a gadget, you must have interface-admin rights to deploy to the 
    - changes are committed and merged to master branch of the GitHub repo
    - you are currently on the master branch, and synced with GitHub repo
 2. Create a scripts/credentials.json file, following the format specified in scripts/credentials.example.json
-3. `npm run deploy`. This will deploy both the beta version and the non-beta version, ensuring that both users of the gadget receive the latest updates.
+3. `npm run deploy`. This will deploy the loader, core script, and stylesheet to the live gadget pages.
 
-For OAuth 2, `scripts/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki. Quick deployment updates both beta and live pages.
+For OAuth 2, `scripts/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki.
 
 ## Planned features
 A general overview of planned features:

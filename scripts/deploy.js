@@ -62,7 +62,7 @@ function logError(error) {
 	);
 }
 
-// Check for --quick parameter. Quick mode deploys to both enwiki and enwiki-beta, without prompting for any info. Also used in gadget-deploy.
+// Check for --quick parameter. Quick mode deploys to enwiki, without prompting for any info. Also used in gadget-deploy.
 const quick = process.argv.includes("--quick");
 const config = [];
 
@@ -70,38 +70,22 @@ if (quick) {
 	if (credentials.site) {
 		config.push({
 			apiUrl: credentials.site,
-			beta: "y",
 			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (site from credentials.json, beta, blank edit summary, auto-continue)"
-		});
-		config.push({
-			apiUrl: credentials.site,
-			beta: "n",
-			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (site from credentials.json, main, blank edit summary, auto-continue)"
+			consoleMessage: "QUICK MODE: Using defaults (site from credentials.json, blank edit summary, auto-continue)"
 		});
 	} else {
 		config.push({
 			apiUrl: "https://en.wikipedia.org/w/api.php",
-			beta: "y",
 			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (en, beta, blank edit summary, auto-continue)"
-		});
-		config.push({
-			apiUrl: "https://en.wikipedia.org/w/api.php",
-			beta: "n",
-			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (en, main, blank edit summary, auto-continue)"
+			consoleMessage: "QUICK MODE: Using defaults (en, blank edit summary, auto-continue)"
 		});
 	}
 } else {
 	// Prompt user for info
 	const wiki = prompt("> Wikipedia subdomain: ");
-	const beta = prompt("> Beta deployment [Y/n]: ");
 	const userComment = prompt("> Edit summary message (optional): ");
 	config.push({
 		apiUrl: `https://${wiki}.wikipedia.org/w/api.php`,
-		beta: beta,
 		userComment: userComment,
 		consoleMessage: null
 	});
@@ -111,7 +95,6 @@ if (quick) {
 async function deploy(config) {
 	for (let i = 0; i < config.length; i++) {
 		const apiUrl = config[i].apiUrl;
-		const beta = config[i].beta;
 		const userComment = config[i].userComment;
 		const consoleMessage = config[i].consoleMessage;
 
@@ -125,11 +108,10 @@ async function deploy(config) {
 		const editSummary = `v${version} at ${sha}: ${userComment || "Updated from repository"}`;
 		console.log(`Edit summary is: "${editSummary}"`);
 
-		const isBeta = beta.trim().toUpperCase() !== "N";
 		const deployments = [
 			{file: "loader-gadget.js", target: "MediaWiki:Gadget-XFDcloser.js"},
-			{file: "core-gadget.js", target: `MediaWiki:Gadget-XFDcloser-core${isBeta ? "-beta" : ""}.js`},
-			{file: "styles-gadget.css", target: `MediaWiki:Gadget-XFDcloser-core${isBeta ? "-beta" : ""}.css`}
+			{file: "core-gadget.js", target: "MediaWiki:Gadget-XFDcloser-core.js"},
+			{file: "styles-gadget.css", target: "MediaWiki:Gadget-XFDcloser-core.css"}
 		];
 
 		const api = await Mwn.init({
