@@ -7,7 +7,7 @@ import * as prefs from "../prefs";
 // <nowiki>
 
 function xfdcActionLabel(label) {
-	// TODO: Once beta testing is completed, the styles should be in styles.css rather than here 
+	// TODO: The styles should be in styles.css rather than here
 	return new OO.ui.HtmlSnippet(`<span class="xfdc-action" style="margin:0;">[<a>${label}</a>]</span>`);
 }
 

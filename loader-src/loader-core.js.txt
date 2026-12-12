@@ -12,14 +12,6 @@
 		return;
 	}
 
-	// XFDcloser options
-	var options;
-	try {
-		options = JSON.parse(mw.user.options.get("userjs-xfdc")) || {};
-	} catch(e) {
-		options = {};
-	}
-
 	// Check if on an XfD page
 	var xfdpage_regex = /(Articles_for_deletion\/|Miscellany_for_deletion|User:Cyberbot_I\/AfD's_requiring_attention|Wikipedia:WikiProject_Deletion_sorting\/(?!(Flat|Compact)$)|(Categories|Files|Templates|Redirects)_for_discussion(?!\/(Working|Holding_cell|Speedy)))(?!\/?(?:Administrator_instructions|Common_outcomes)$)/;
 	var isXfdPage = xfdpage_regex.test(mw.config.get("wgPageName"));

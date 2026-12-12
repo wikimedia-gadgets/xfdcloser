@@ -583,13 +583,6 @@ const options = [
 ];
 
 const prefs = [{
-	name: "beta",
-	label: "Enable beta version",
-	type: "toggle",
-	help: "Requires page refresh to take effect.",
-	helpInline: true,
-	default: false
-}, {
 	name: "watchlist",
 	label: "Add edited pages to your watchlist",
 	type: "dropdown",
