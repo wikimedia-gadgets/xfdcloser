@@ -193,9 +193,12 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		const normalizedNominationName = this.spacesToUnderscores(nominationName);
 		
 		// Process AFD templates first, since they have special comments around them that need to be removed as well
+		// The AfD message may be wrapped in <noinclude></noinclude>. Remove those tags too, but only as a pair.
 		const afdPattern = afdTemplates.map(t => t.replace(/ /g, "[_ ]")).join("|");
+		const comment = "(?:(?!-->).)*-->";
+		const afdMessage = `<!-- Please do not remove or change this AfD message until the discussion has been closed\\. -->\\s*{{(?:${afdPattern})(?:\\|[^}]*)?}}\\s*<!-- Once discussion is closed${comment}\\s*<!-- End of AfD message${comment}`;
 		newWikicode = newWikicode.replace(
-			new RegExp(`<!-- Please do not remove or change this AfD message until the discussion has been closed\\. -->\\s*{{(${afdPattern})(?:\\|[^}]*)?}}\\s*<!-- Once discussion is closed.*?<!-- End of AfD message.*?-->\\n`, "gis"),
+			new RegExp(`(?:<noinclude>${afdMessage}</noinclude>|${afdMessage})\\n`, "gis"),
 			(match) => {
 				if (this.spacesToUnderscores(match).includes(normalizedSourcePage) || this.spacesToUnderscores(match).includes(normalizedNominationName)) {
 					return "";

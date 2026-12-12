@@ -89,5 +89,11 @@
 		"sourcePage": "Phosphoinositide 3-kinase",
 		"nominationName": "Wikipedia:Articles for deletion/Class III PI 3-kinase",
 		"expectedWikicode": "{{Short description|Class of enzymes}}\n{{Redirect|PIK3|the Finnish sailplane|PIK-3}}\n{{mi|\n{{notability}}\n{{no sources|date=hello}}}}{{Infobox protein family\n| Symbol = PI3K}}\n"
+	},
+	"remove AFD template wrapped in <noinclude> tags, without eating the page up to a later hidden comment": {
+		"oldWikicode": "{{About|Foo}}\n<noinclude><!-- Please do not remove or change this AfD message until the discussion has been closed. -->\n{{Article for deletion/dated|page=Black Zero|action=merging|target=Target}}\n<!-- Once discussion is closed, please place on talk page: {{Old AfD multi |page=Black Zero}} -->\n<!-- End of AfD message, feel free to edit beyond this point --></noinclude>\nIntro\n{{Infobox <!--comment-->\n|a = b\n}}Text\n",
+		"sourcePage": "Black Zero",
+		"nominationName": "Wikipedia:Articles for deletion/Black Zero",
+		"expectedWikicode": "{{About|Foo}}\nIntro\n{{Infobox <!--comment-->\n|a = b\n}}Text\n"
 	}
 }
