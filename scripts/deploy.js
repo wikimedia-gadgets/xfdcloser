@@ -5,11 +5,13 @@
  * ----------------------------------------------------------------------------
  *    Set up:
  * ----------------------------------------------------------------------------
+ * For Gadget Deploy, set API_URL and ACCESS_TOKEN instead of using a file.
+ * For local bot-password deployment:
  * 1) Use [[Special:BotPasswords]] to get credentials. Make sure you enable
  *    sufficient permissions.
  * 2) Create a JSON file to store the username and password. This should be
  *    a plain JSON object with keys "username" and "password", see README
- *    file for an example. Save it here in the "bin" directory with file
+ *    file for an example. Save it here in the "scripts" directory with file
  *    name "credentials.json".
  *    IMPORTANT: Never commit this file to the repository!
  * 
@@ -42,16 +44,21 @@ const {Mwn} = require("mwn");
 const {execSync} = require("child_process");
 const prompt = require("prompt-sync")({sigint: true});
 const credentials = (() => {
+	let creds = {};
 	const filePath = path.join(__dirname, "credentials.json");
 	if (fs.existsSync(filePath)) {
 		try {
-			return JSON.parse(fs.readFileSync(filePath, "utf8"));
+			creds = JSON.parse(fs.readFileSync(filePath, "utf8"));
 		} catch (e) {
 			console.error("Failed to parse scripts/credentials.json:", e);
 			process.exit(1);
 		}
 	}
-	return {};
+	if (process.env.API_URL) creds.site = process.env.API_URL;
+	if (process.env.ACCESS_TOKEN) creds.accessToken = process.env.ACCESS_TOKEN;
+	if (process.env.USERNAME) creds.username = process.env.USERNAME;
+	if (process.env.PASSWORD) creds.password = process.env.PASSWORD;
+	return creds;
 })();
 
 function logError(error) {
@@ -72,13 +79,13 @@ if (quick) {
 			apiUrl: credentials.site,
 			beta: "y",
 			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (site from credentials.json, beta, blank edit summary, auto-continue)"
+			consoleMessage: "QUICK MODE: Using defaults (configured site, beta, blank edit summary, auto-continue)"
 		});
 		config.push({
 			apiUrl: credentials.site,
 			beta: "n",
 			userComment: "",
-			consoleMessage: "QUICK MODE: Using defaults (site from credentials.json, main, blank edit summary, auto-continue)"
+			consoleMessage: "QUICK MODE: Using defaults (configured site, main, blank edit summary, auto-continue)"
 		});
 	} else {
 		config.push({
