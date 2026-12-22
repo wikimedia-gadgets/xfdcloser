@@ -7,7 +7,7 @@ import Discussion from "../xfdcloser-src/Models/Discussion";
 import Venue from "../xfdcloser-src/Venue";
 import Result from "../xfdcloser-src/Models/Result";
 import Options from "../xfdcloser-src/Models/Options";
-import { dateFromUserInput } from "../xfdcloser-src/util";
+import { dateFromUserInput, uppercaseFirstLetter } from "../xfdcloser-src/util";
 
 // Mock widgets
 const noop = () => {};
@@ -170,5 +170,99 @@ describe("AddBeingDeleted", function() {
 			text: task.makeNewWikitext("", "Template talk:Foo"),
 			redirect: false,
 		});
+	});
+});
+
+describe("AddOldXfd (AfD)", function() {
+	let discussion, result, options, model, task;
+	beforeEach(function() {
+		discussion = new Discussion({
+			id: "id",
+			venue: Venue.Afd(),
+			pages: ["Foo"].map(t => mw.Title.newFromText(t)),
+			discussionPageName: "Wikipedia:Articles for deletion/Foo",
+			sectionHeader: "Foo",
+			sectionNumber: 1,
+			firstCommentDate: new Date("2020-03-18T12:22Z"),
+			isRelisted: false,
+			userIsSysop: true
+		});
+		mw.Title.exist.set(discussion.pages.map(t => t.getPrefixedDb()), true);
+		discussion.nominationDate = discussion.firstCommentDate;
+		result = new Result({
+			discussion,
+			type: "close",
+			userIsSysop: true
+		});
+		options = new Options({
+			result,
+			venue: discussion.venue,
+			userIsSysop: true
+		});
+		result.singleModeResult.setSelectedResultName("merge");
+		result.singleModeResult.setTargetPageName("Qux");
+		options.getItems()[0].setSelectedActionName("mergeAndUpdate");
+		model = new TaskItem({
+			taskName: "foo",
+			relaventPageNames: discussion.pagesNames,
+			discussion,
+			result,
+			options
+		});
+		task = new AddOldXfd(model, widgets);
+	});
+	it("uses a lowercase result for a single discussion", function() {
+		assert.strictEqual(
+			task.makeNewWikitext("Lorem ipsum", "Talk:Foo"),
+			"{{Old AfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum"
+		);
+	});
+	it("capitalises an existing single lowercase result when adding a second discussion", function() {
+		const wikitext = "{{Old AfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum";
+		assert.strictEqual(
+			task.makeNewWikitext(wikitext, "Talk:Foo"),
+			"{{Old AfD multi |date=18 March 2020 |result='''Merge''' |page=Foo"+
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Foo}}\nLorem ipsum"
+		);
+	});
+	it("gives consistent capitalisation after closing the same discussion twice", function() {
+		const once = task.makeNewWikitext("Lorem ipsum", "Talk:Foo");
+		const twice = task.makeNewWikitext(once, "Talk:Foo");
+		assert.ok(!/result\d*='''merge'''/.test(twice), twice);
+		assert.strictEqual((twice.match(/'''Merge'''/g) || []).length, 2, twice);
+	});
+	it("capitalises all existing lowercase results in a multi-discussion template", function() {
+		const wikitext = "{{Old AfD multi |date1=1 June 2010 |result1='''keep''' |page1=Foo"+
+			" |date2=1 June 2015 |result2=no consensus |page2=Foo (2nd nomination)}}";
+		assert.strictEqual(
+			task.makeNewWikitext(wikitext, "Talk:Foo"),
+			"{{Old AfD multi |date1=1 June 2010 |result1='''Keep''' |page1=Foo"+
+				" |date2=1 June 2015 |result2=No consensus |page2=Foo (2nd nomination)"+
+				" |date3=18 March 2020 |result3='''Merge''' |page3=Foo}}"
+		);
+	});
+	it("does not change other parameters of an existing template", function() {
+		const wikitext = "{{Old AfD multi |date=1 June 2010 |result='''keep''' |page=foo bar |caption=lowercase caption}}";
+		assert.strictEqual(
+			task.makeNewWikitext(wikitext, "Talk:Foo"),
+			"{{Old AfD multi |date=1 June 2010 |result='''Keep''' |page=foo bar |caption=lowercase caption"+
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Foo}}"
+		);
+	});
+});
+
+describe("uppercaseFirstLetter", function() {
+	it("uppercases plain text", function() {
+		assert.strictEqual(uppercaseFirstLetter("merge"), "Merge");
+	});
+	it("skips bold markup", function() {
+		assert.strictEqual(uppercaseFirstLetter("'''merge'''"), "'''Merge'''");
+	});
+	it("skips leading whitespace and italic markup", function() {
+		assert.strictEqual(uppercaseFirstLetter("  ''no consensus''"), "  ''No consensus''");
+	});
+	it("leaves already-capitalised and empty text unchanged", function() {
+		assert.strictEqual(uppercaseFirstLetter("'''Keep'''"), "'''Keep'''");
+		assert.strictEqual(uppercaseFirstLetter(""), "");
 	});
 });

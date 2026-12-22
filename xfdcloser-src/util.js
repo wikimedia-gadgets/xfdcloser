@@ -432,6 +432,15 @@ function uppercaseFirst(text) {
 }
 
 /**
+ * Uppercases the first character of a string that is not whitespace or an apostrophe
+ * @param {String} text
+ * @returns {String}
+ */
+function uppercaseFirstLetter(text) {
+	return text.replace(/^([\s']*)(\S)/, (_match, prefix, firstChar) => prefix + firstChar.toUpperCase());
+}
+
+/**
  * Returns the most frequently occuring item within an array,
  * e.g. `mostFrequent(["apple", "apple", "orange"])` returns `"apple"`
  * @param {string[]|number[]} array 
@@ -509,6 +518,7 @@ export {
 	docToModule,
 	decodeHtml,
 	uppercaseFirst,
+	uppercaseFirstLetter,
 	mostFrequent,
 	normalisePageName,
 	windowOffsetTop,

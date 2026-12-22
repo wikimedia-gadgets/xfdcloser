@@ -1,6 +1,6 @@
 import { $, mw, OO } from "../../../globals";
 import TaskItemController from "../TaskItemController";
-import { rejection, dmyDateString, dateFromUserInput, uppercaseFirst, ymdDateString } from "../../util";
+import { rejection, dmyDateString, dateFromUserInput, uppercaseFirst, uppercaseFirstLetter, ymdDateString } from "../../util";
 import Template from "../../Template";
 // <nowiki>
 
@@ -59,7 +59,10 @@ export default class AddOldXfdTask extends TaskItemController {
 			if (/(?:old|afd) ?(?:old|afd) ?(?:multi|full)?/i.test(template.name)){
 				oldAfdTemplate = template;
 				template.parameters.forEach(param => {
-					oldafdmulti += ` |${param.name}=${param.value}`;
+					// Capitalise results that were lowercase before because there was only one entry
+					const isResultParam = /^result\d*$/i.test(param.name);
+					const value = isResultParam ? uppercaseFirstLetter(param.value) : param.value;
+					oldafdmulti += ` |${param.name}=${value}`;
 					const numCheck = /[A-z]+([0-9]+)/i.exec(param.name);
 					const paramNum = numCheck && parseInt(numCheck[1]) || 1;
 					if (paramNum > count) {
