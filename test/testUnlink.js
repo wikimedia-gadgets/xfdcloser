@@ -63,6 +63,12 @@ describe("unlink function", function() {
 		assert.strictEqual(unlinked2, expected2, "Two pages");
 	});
 
+	it("removes an empty See also section at the end of the page", function() {
+		const wikitext = "Lorem ipsum.\n\n==See also==\n*{{Portal-inline|Foo}}";
+		assert.strictEqual(unlink(wikitext, ["Portal:Foo"], 0).trim(), "Lorem ipsum.");
+		assert.strictEqual(unlink(wikitext + "\n", ["Portal:Foo"], 0).trim(), "Lorem ipsum.");
+	});
+
 	it("unlinks list items", function() {
 		var unlinked1 = unlink(listItems, ["Lorem"], 0);
 		var expected1 = "{{subst:void}}*{{subst:^|<strong>}}Lorem{{subst:^|</strong>}}\n*ipsum [[dolor]]\n*[[sit]] [[amet]]\n*[[consectetur]]";
