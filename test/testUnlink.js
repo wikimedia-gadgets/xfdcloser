@@ -151,4 +151,19 @@ describe("unlink function", function() {
 		assert.strictEqual(unlinked10, expected10, "{{Subject bar}} per [[Special:Diff/903501933]]");
 	});
 
+	it("keeps dollar signs in See also sections", function() {
+		const seeAlso = "==See also==\n*[[Foo]]\n*[[Bar]], costs $$5 or $&\n\n==References==";
+		assert.strictEqual(
+			unlink(seeAlso, ["Foo"], 0),
+			"==See also==\n*[[Bar]], costs $$5 or $&\n\n==References=="
+		);
+	});
+	it("keeps dollar signs in navboxes", function() {
+		const navbox = "{{Navbox\n|title=A$$AP\n|list1=\n*[[Foo]]\n*[[Bar]]\n}}";
+		assert.strictEqual(unlink(navbox, ["Foo"], 10), "{{Navbox\n|title=A$$AP\n|list1=\n*[[Bar]]\n}}");
+	});
+	it("keeps dollar signs in portal templates", function() {
+		const portals = "{{Portal|Foo|A$$AP}}";
+		assert.strictEqual(unlink(portals, ["Portal:Foo"], 0), "{{Portal|A$$AP}}");
+	});
 });

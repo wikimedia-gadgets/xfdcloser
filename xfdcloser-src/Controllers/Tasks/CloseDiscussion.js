@@ -51,10 +51,11 @@ export default class CloseDiscussion extends TaskItemController {
 			return rejection("abort");
 		}
 
+		// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 		const xfd_close_top = this.model.venue.wikitext.closeTop
-			.replace(/__RESULT__/, this.model.result.getResultText() || "&thinsp;")
-			.replace(/__TO_TARGET__/, this.model.result.getFormattedTarget({prepend: " to "}))
-			.replace(/__RATIONALE__/, this.model.result.getFormattedRationale("punctuated") || ".")
+			.replace(/__RESULT__/, () => this.model.result.getResultText() || "&thinsp;")
+			.replace(/__TO_TARGET__/, () => this.model.result.getFormattedTarget({prepend: " to "}))
+			.replace(/__RATIONALE__/, () => this.model.result.getFormattedRationale("punctuated") || ".")
 			.replace(/__SIG__/, config.user.sig);
 		const section_content = page.content
 			.slice(page.content.indexOf("\n") + 1)

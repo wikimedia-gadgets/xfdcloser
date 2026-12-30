@@ -122,7 +122,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 					var updatedTemplateWikitext = template.wikitext.replace(/\|(.|\n)*/, "") +
 						paramsToKeep.map(function(p) { return p.wikitext; }).join("") +
 						"}}";
-					wikitext = wikitext.replace(template.wikitext, updatedTemplateWikitext);
+					// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
+					wikitext = wikitext.replace(template.wikitext, () => updatedTemplateWikitext);
 				} else {
 					// Remove template wikitext, including any preceding * or : characters:
 					// - if on it's own line, remove a linebreak
@@ -220,7 +221,7 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 			var replacement;
 			for ( var jj=0; jj<navboxes.length; jj++ ) {
 				replacement = navboxes[jj].replace(navbox_simple_regex, "").replace(navbox_named_regex, "");
-				wikitext = wikitext.replace(navboxes[jj], replacement);
+				wikitext = wikitext.replace(navboxes[jj], () => replacement);
 			}
 		}
 	} else if ( isDab ) {
@@ -241,7 +242,7 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 			var replacement_seealso;
 			for ( var kk=0; kk<seealso.length; kk++ ) {
 				replacement_seealso = (seealso[kk]+"\n").replace(seealso_simple_regex, "").replace(seealso_named_regex, "");
-				wikitext = wikitext.replace(seealso[kk].trim(), replacement_seealso.trim());
+				wikitext = wikitext.replace(seealso[kk].trim(), () => replacement_seealso.trim());
 			}
 		}
 		// Other lists need manual review, in case the item should be retained unlinked (e.g. complete lists per [[WP:CSC]])

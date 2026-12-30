@@ -39,11 +39,12 @@ Venue.prototype.updateNomTemplateAfterRelist = function(wikitext, today, section
 	if ( matches.length > 1 ) {
 		throw new Error("Multiple nomination templates on page");
 	}
+	// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 	return wikitext.replace(
 		this.regex.relistPattern,
-		this.wikitext.relistReplace
+		() => this.wikitext.relistReplace
 			.replace("__TODAY__", today)
-			.replace("__SECTION_HEADER__", sectionHeader)
+			.replace("__SECTION_HEADER__", () => sectionHeader)
 	);
 };
 // ---------- Venue-specific instances  ----------------------------------------------------------- */
@@ -224,9 +225,9 @@ Venue.Tfd = () => {
 		}
 		return wikitext.replace(
 			tfdVenue.regex.relistPattern,
-			tfdVenue.wikitext.relistReplace
+			() => tfdVenue.wikitext.relistReplace
 				.replace("__TODAY__", today)
-				.replace("__SECTION_HEADER__", sectionHeader)
+				.replace("__SECTION_HEADER__", () => sectionHeader)
 		);
 	};
 	return tfdVenue;

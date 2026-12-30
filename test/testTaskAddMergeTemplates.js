@@ -242,4 +242,14 @@ Lorem impsum`
 			code => { assert.strictEqual(code, "unexpectedVenue"); }
 		);
 	});
+	it("keeps dollar signs in page names", function() {
+		discussion.pages = [mw.Title.newFromText("A$$AP")];
+		model.pageNames = discussion.pagesNames;
+		discussion.discussionPageName = "Wikipedia:Articles for deletion/A$$AP";
+		result.singleModeResult.setTargetPageName("Ke$$ha");
+		const [merger] = task.getMergers();
+		const date = dmyDateString(dateNow);
+		assert.strictEqual(merger.mergeToTemplate.trim(), `{{Afd-merge to|Ke$$ha|discussion=A$$AP|date=${date}}}`);
+		assert.strictEqual(merger.mergeFromTemplates[0].trim(), `{{Afd-merge from|A$$AP|discussion=A$$AP|date=${date}}}`);
+	});
 });

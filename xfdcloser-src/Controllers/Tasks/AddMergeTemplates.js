@@ -52,15 +52,16 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 				.filter(pageResult => pageResult.getFormattedTarget({raw: true}) === target )
 				.map(pageResult => this.model.discussion.redirects.resolveOne(pageResult.pageName)
 				);
+			// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 			const mergeToTemplate = this.model.venue.wikitext.mergeTo
-				.replace(/__TARGET__/, target)
-				.replace(/__DEBATE__/, this.model.discussion.discussionSubpageName)
+				.replace(/__TARGET__/, () => target)
+				.replace(/__DEBATE__/, () => this.model.discussion.discussionSubpageName)
 				.replace(/__DATE__/, curdate)		
-				.replace(/__TARGETTALK__/, mw.Title.newFromText(target).getTalkPage().getPrefixedText());
+				.replace(/__TARGETTALK__/, () => mw.Title.newFromText(target).getTalkPage().getPrefixedText());
 			const mergeFromTemplates = mergeFromPages
 				.map( pageName => this.model.venue.wikitext.mergeFrom
-					.replace(/__NOMINATED__/, pageName)
-					.replace(/__DEBATE__/, this.model.discussion.discussionSubpageName)
+					.replace(/__NOMINATED__/, () => pageName)
+					.replace(/__DEBATE__/, () => this.model.discussion.discussionSubpageName)
 					.replace(/__DATE__/, curdate)
 				);
 			const isNominatedPage = this.model.discussion.pagesNames.includes(this.model.discussion.redirects.unresolveOne(target));
