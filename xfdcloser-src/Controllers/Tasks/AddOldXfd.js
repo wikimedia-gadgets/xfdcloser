@@ -41,13 +41,13 @@ export default class AddOldXfdTask extends TaskItemController {
 		const titleObject = mw.Title.newFromText(pageTitle);
 		const PAGENAME = titleObject.getMain();
 		const SUBJECTPAGENAME = titleObject.getSubjectPage().getNamespacePrefix() +	PAGENAME; 
-		let oldafdmulti = "{{Old AfD multi";
+		let oldafdmulti = "{{Old XfD multi";
 		let count = 0;
 		let oldAfdTemplate;
 
 		const templates = Template.parseTemplates(wikitext, true);
 		templates.forEach(template => {
-			const isXfdTemplate = /(a|t|d|f|i|m|r)fd/i.test(template.name);
+			const isXfdTemplate = /(a|c|t|d|f|i|m|r|x)fd/i.test(template.name);
 			if ( !isXfdTemplate ) return;
 			const dateParamValue = template.getParamValue("date") || "";
 			const date = dateFromUserInput(dateParamValue);
@@ -55,8 +55,11 @@ export default class AddOldXfdTask extends TaskItemController {
 			const dmyFormatDate = date && dmyDateString(date) || dateParamValue;
 			const result = template.getParamValue("result") || "keep";
 
-			// Old AFDs
-			if (/(?:old|afd) ?(?:old|afd) ?(?:multi|full)?/i.test(template.name)){
+			// {{Old XfD multi}} and its redirects for any venue (e.g. {{Old TfD multi}}), and old AFDs. Must be checked before the single-discussion banners below, whose patterns also match names like "Old TfD multi".
+			if (
+				/old ?(?:xfd|[acfimrt]fd ?multi)/i.test(template.name) ||
+				/(?:old|afd) ?(?:old|afd) ?(?:multi|full)?/i.test(template.name)
+			) {
 				oldAfdTemplate = template;
 				template.parameters.forEach(param => {
 					oldafdmulti += ` |${param.name}=${param.value}`;
