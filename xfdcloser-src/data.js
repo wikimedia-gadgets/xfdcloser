@@ -203,6 +203,15 @@ const resultsData = [
 		actions: ["holdingCellMerge", "noActions"]
 	},
 
+	// Draftify (AFD)
+	{
+		name: "draftify",
+		label: "Draftify",
+		title: "Close discussion as \"draftify\"",
+		venues: ["afd"],
+		actions: ["draftifyPages", "noActions"]
+	},
+
 	// No consensus
 	{
 		name: "no consensus",
@@ -492,6 +501,12 @@ const actions = [
 		venues: ["afd", "mfd"]
 	},
 	{
+		label: "Move pages to draftspace, tag talk pages",
+		name: "draftifyPages",
+		options: ["addDraftTemplate", "deleteRedir"],
+		venues: ["afd"]
+	},
+	{
 		label: "No automated actions",
 		name: "noActions",
 	}
@@ -507,10 +522,18 @@ const options = [
 		value: true // initial value
 	},
 	{
+		name: "addDraftTemplate",
+		label: "Add {{Draft article}} with AFC submit button",
+		type: "toggleSwitch",
+		venues: ["afd"],
+		value: true // initial value
+	},
+	{
 		name: "deleteRedir",
 		label: "Delete redirects",
 		type: "toggleSwitch",
 		venues: ["afd", "cfd", "ffd", "mfd", "tfd"],
+		sysopOnly: true,
 		value: true // initial value
 	},
 	{

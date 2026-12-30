@@ -28,6 +28,7 @@ class Discussion {
 		this.pages = config.pages || [];
 		this.action = config.action || "";
 		this.redirects = new RedirectList();
+		this.draftifiedPagesNames = []; // original names of pages moved to draftspace
 		this.discussionPageName = config.discussionPageName;
 		this.sectionHeader = config.sectionHeader;
 		this.sectionNumber = config.sectionNumber;

@@ -60,20 +60,22 @@ class TaskList {
 			return (action === "updatePages" ||
 				action === "redirectAndUpdate" ||
 				action === "disambiguateAndUpdate" ||
-				action === "mergeAndUpdate"
+				action === "mergeAndUpdate" ||
+				action === "draftifyPages"
 			);
 		});
-		if ( addOldXfdPageResults.length ) {
-			tasks.push(
-				new TaskItem({
-					taskName: "AddOldXfd",
-					relaventPageNames: addOldXfdPageResults.map(result => result.pageName),
-					discussion: this.discussion,
-					result: this.result,
-					options: this.options
-				})
-			);
+		const addOldXfdTask = addOldXfdPageResults.length && new TaskItem({
+			taskName: "AddOldXfd",
+			relaventPageNames: addOldXfdPageResults.map(result => result.pageName),
+			discussion: this.discussion,
+			result: this.result,
+			options: this.options
+		});
+		if ( addOldXfdTask ) {
+			tasks.push(addOldXfdTask);
 		}
+
+		this.draftifyPages(resultsbyPage, tasks, addOldXfdTask);
 	
 		// Remove nomination templates
 		const removeNomPageResults = resultsbyPage.filter(result => {
@@ -263,6 +265,32 @@ class TaskList {
 			otherTasks.slice(1).forEach(task => removeMergeTask.addPrecedingTask(task, "finished"));
 		}
 		return tasks;
+	}
+
+	draftifyPages(resultsbyPage, tasks, addOldXfdTask) {
+		const draftifyPageResults = resultsbyPage.filter(result => {
+			const optionValues = this.options.getOptionValues(result.selectedResultName);
+			return optionValues && optionValues.action === "draftifyPages";
+		});
+		if ( !draftifyPageResults.length ) return;
+
+		const taskConfig = {
+			relaventPageNames: draftifyPageResults.map(result => result.pageName),
+			discussion: this.discussion,
+			result: this.result,
+			options: this.options
+		};
+		const draftifyTask = new TaskItem({ ...taskConfig, taskName: "Draftify" });
+		// Talk pages must be tagged at their original titles, before they are moved
+		draftifyTask.addPrecedingTask(addOldXfdTask, "finished");
+		tasks.push(draftifyTask);
+
+		const { deleteRedir } = this.options.getOptionValues(draftifyPageResults[0].selectedResultName);
+		if ( deleteRedir ) {
+			const deleteRedirectsTask = new TaskItem({ ...taskConfig, taskName: "DeleteRedirectsToDraftifiedPages" });
+			deleteRedirectsTask.setPrecedingTask(draftifyTask, "finished");
+			tasks.push(deleteRedirectsTask);
+		}
 	}
 
 	removeMergeTemplates(resultsbyPage, tasks) {

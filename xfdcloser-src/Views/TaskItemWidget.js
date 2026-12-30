@@ -6,8 +6,10 @@ import AddToHoldingCell from "../Controllers/Tasks/AddToHoldingCell";
 import CloseDiscussion from "../Controllers/Tasks/CloseDiscussion";
 import DeletePages from "../Controllers/Tasks/DeletePages";
 import DeleteRedirects from "../Controllers/Tasks/DeleteRedirects";
+import DeleteRedirectsToDraftifiedPages from "../Controllers/Tasks/DeleteRedirectsToDraftifiedPages";
 import DeleteTalkpages from "../Controllers/Tasks/DeleteTalkpages";
 import Disambiguate from "../Controllers/Tasks/Disambiguate";
+import Draftify from "../Controllers/Tasks/Draftify";
 import GetRelistInfo from "../Controllers/Tasks/GetRelistInfo";
 import Redirect from "../Controllers/Tasks/Redirect";
 import RemoveCircularLinks from "../Controllers/Tasks/RemoveCircularLinks";
@@ -23,7 +25,7 @@ import UpdateOldLogPage from "../Controllers/Tasks/UpdateOldLogPage";
 
 const controllers = {
 	AddBeingDeleted, AddMergeTemplates, AddOldXfd, AddToHoldingCell, CloseDiscussion, DeletePages,
-	DeleteRedirects, DeleteTalkpages, Disambiguate, GetRelistInfo, Redirect, RemoveCircularLinks,
+	DeleteRedirects, DeleteRedirectsToDraftifiedPages, DeleteTalkpages, Disambiguate, Draftify, GetRelistInfo, Redirect, RemoveCircularLinks,
 	RemoveMergeTemplates, RemoveNomTemplates, TagTalkWithSpeedy, UnlinkBacklinks, UpdateDiscussion, UpdateNewLogPage,
 	UpdateNomTemplates, UpdateOldLogPage
 };
