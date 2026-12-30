@@ -165,7 +165,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 			var hasSubsection = seeAlsoSection[1] && seeAlsoSection[3] && seeAlsoSection[3].length > seeAlsoSection[1].length;
 			var isEmpty = seeAlsoSection[2].trim() === "";
 			if ( isEmpty && !hasSubsection ) {
-				wikitext = wikitext.replace(seeAlsoSection[0], seeAlsoSection[3]);
+				var nextHeadingMarkup = seeAlsoSection[3] || ""; // empty if the section is at the end of the page
+				wikitext = wikitext.replace(seeAlsoSection[0], nextHeadingMarkup);
 			}
 		}
 	}
