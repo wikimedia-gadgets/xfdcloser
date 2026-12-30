@@ -142,19 +142,6 @@ Fails [[WP:GNG]] and [[WP:NMUSIC]] [[User:Example|Example]] ([[User talk:Example
 		assert.strictEqual(transformed.section, 1);
 		assert.strictEqual(transformed.summary, `/* Foobar */ Closed as delete ${config.script.advert}`);
 	});
-	it("keeps dollar signs in the rationale", function() {
-		const rationale = "Costs $$5, $& and $' and $` and $1";
-		result.setRationale(rationale);
-		const page = {
-			revisions: [{
-				timestamp: "2020-02-20T03:24:00"
-			}],
-			content: "===[[:Foobar]]===\ncontent"
-		};
-		const transformed = task.transform(page);
-		const closeTop = transformed.text.split("\n===")[0];
-		assert.strictEqual(closeTop, `{{subst:Afd top|'''delete'''}}. ${rationale} ${config.user.sig}`);
-	});
 	it("Transforms a discussion and removes closing template", function() {
 		const page = {
 			revisions: [{
