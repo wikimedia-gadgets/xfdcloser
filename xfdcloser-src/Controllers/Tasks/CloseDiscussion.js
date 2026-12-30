@@ -53,7 +53,7 @@ export default class CloseDiscussion extends TaskItemController {
 			.replace(/(?:^\s*=*\s*|\s*=*\s*$)/g, "") // remove heading markup
 			.replace(/\[\[:?(?:[^\]]+\|)?([^\]]+)\]\]/g, "$1") // replace link markup with link text
 			.replace(/{{\s*[Tt]l[a-z]?\s*\|\s*([^}]+)}}/g, "{{$1}}") // replace tl templates
-			.replace(/\s*}}/, "}}") // remove any extra spaces after replacing tl templates
+			.replace(/\s*}}/g, "}}") // remove any extra spaces after replacing tl templates
 			.trim()
 		);
 	};
