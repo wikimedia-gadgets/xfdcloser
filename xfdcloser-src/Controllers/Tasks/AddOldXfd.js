@@ -55,11 +55,11 @@ export default class AddOldXfdTask extends TaskItemController {
 			const dmyFormatDate = date && dmyDateString(date) || dateParamValue;
 			const result = template.getParamValue("result") || "keep";
 
-			// {{Old XfD multi}} and its redirects for any venue (e.g. {{Old TfD multi}}), and old AFDs. Must be checked before the single-discussion banners below, whose patterns also match names like "Old TfD multi".
-			if (
-				/old ?(?:xfd|[acfimrt]fd ?multi)/i.test(template.name) ||
-				/(?:old|afd) ?(?:old|afd) ?(?:multi|full)?/i.test(template.name)
-			) {
+			const isMultiDiscussionBanner = /old ?(?:xfd|[acfimrt]fd ?multi)/i.test(template.name);
+			const isOldAfdBanner = /(?:old|afd) ?(?:old|afd) ?(?:multi|full)?/i.test(template.name);
+
+			// Must be checked first, because the patterns below also match names like "Old TfD multi"
+			if (isMultiDiscussionBanner || isOldAfdBanner) {
 				oldAfdTemplate = template;
 				template.parameters.forEach(param => {
 					oldafdmulti += ` |${param.name}=${param.value}`;
