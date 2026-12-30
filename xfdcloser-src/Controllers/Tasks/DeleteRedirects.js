@@ -63,9 +63,21 @@ export default class DeleteRedirects extends TaskItemController {
 		});
 	}
 
+	/**
+	 * @returns {String[]} names of the pages whose redirects will be deleted
+	 */
+	getTargetPageNames() {
+		return this.model.getResolvedPageNames();
+	}
+
 	doTask() {
+		const targetPageNames = this.getTargetPageNames();
+		if ( targetPageNames.length === 0 ) {
+			this.model.addWarning("none found");
+			return rejection("Skipped.");
+		}
 		return this.api.queryWithContinue({
-			titles: this.model.getResolvedPageNames(),
+			titles: targetPageNames,
 			generator: "redirects",
 			grdlimit: "max",
 			prop: "info",

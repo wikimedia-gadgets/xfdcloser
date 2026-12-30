@@ -195,6 +195,29 @@ class API extends mw.Api {
 	}
 
 	/**
+	 * Move a page and its talk page, without leaving redirects if the user has the right to suppress them
+	 * @param {String} from
+	 * @param {String} to
+	 * @param {Object} options options to send with the Api request
+	 *  @param {String} options.reason move reason for logs
+	 * @returns {Promise<Object>} details of the move, including whether a redirect was created
+	 */
+	movePage(from, to, options) {
+		return this.postWithToken("csrf", {
+			action: "move",
+			from,
+			to,
+			movetalk: 1,
+			noredirect: 1, // ignored by the Api if the user doesn't have the right to suppress redirects
+			tags: config.editTag,
+			watchlist: prefs.get("watchlist"),
+			assert: "user",
+			formatversion: "2",
+			...options
+		}).then(response => response.move);
+	}
+
+	/**
 	 * @param {Object} params query parameters
 	 * @param {String} [method] method for sending query, default if not specified is "get"
 	 * @returns {Promise} recursively merged query responses 

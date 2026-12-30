@@ -105,6 +105,10 @@ class TaskItemController {
 			this.model.addError(`${makeLink(title)} does not exist, and will not be edited`);
 			this.model.trackStep("failed");
 			break;
+		case "notInMainspace":
+			this.model.addError(`${makeLink(title)} is not in mainspace, and will not be moved`);
+			this.model.trackStep("failed");
+			break;
 		case "couldNotUpdate":
 			this.model.addError(`Could not update ${makeLink(title)}: ${error.message}`);
 			this.model.trackStep("failed");

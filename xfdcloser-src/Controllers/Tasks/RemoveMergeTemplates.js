@@ -45,14 +45,14 @@ export default class RemoveMergeTemplates extends TaskItemController {
 	}
 
 	/**
-	 * Pages that are deleted or turned into redirects by this close. Editing them is pointless, and risks recreating a deleted page or overwriting a fresh redirect. Redirect targets are not included.
+	 * Pages that are deleted or turned into redirects (including by being moved to draftspace) by this close. Editing them is pointless, and risks recreating a deleted page or overwriting a fresh redirect. Redirect targets are not included.
 	 * @returns {Set<String>} normalized page titles
 	 */
 	getPagesBeingDeletedOrRedirected() {
 		const excluded = new Set();
 		for (const pageResult of this.model.result.getResultsByPage()) {
 			const action = this.model.options.getOptionValues(pageResult.selectedResultName)?.action;
-			if ( action !== "deletePages" && action !== "redirectAndUpdate" ) continue;
+			if ( !["deletePages", "redirectAndUpdate", "draftifyPages"].includes(action) ) continue;
 			const names = [pageResult.pageName, this.model.discussion.redirects.resolveOne(pageResult.pageName)];
 			for (const name of names) {
 				excluded.add(mw.Title.newFromText(name).getPrefixedText());
