@@ -73,7 +73,15 @@ describe("CloseDiscussion", function() {
 			"==[[Linked]]==",
 			"==[[link|Piped link]]==",
 			"=={{tl|Linked template}}==",
-			"==Encoded&amp;char=="
+			"=={{tl|Infobox ships}}==",
+			"=={{tl|Trailing space }}==",
+			"==Encoded&amp;char==",
+			"==''Culoptila'' species==",
+			"=='''Bold''' word==",
+			"=='''''Bold italic''''' word==",
+			"==''Italic '''both''' italic''==",
+			"==[[:Foo|''Foo'' bar]]==",
+			"==Don't stop=="
 		];
 		const encoded = headings.map(heading => CloseDiscussion.sectionHeadingText(heading));
 		const expected = [
@@ -85,7 +93,15 @@ describe("CloseDiscussion", function() {
 			"Linked",
 			"Piped link",
 			"{{Linked template}}",
-			"Encoded&char"
+			"{{Infobox ships}}",
+			"{{Trailing space}}",
+			"Encoded&char",
+			"Culoptila species",
+			"Bold word",
+			"Bold italic word",
+			"Italic both italic",
+			"Foo bar",
+			"Don't stop"
 		];
 		assert.deepStrictEqual(encoded, expected);
 	});
