@@ -81,7 +81,10 @@ describe("CloseDiscussion", function() {
 			"=='''''Bold italic''''' word==",
 			"==''Italic '''both''' italic''==",
 			"==[[:Foo|''Foo'' bar]]==",
-			"==Don't stop=="
+			"==Don't stop==",
+			"==L'''Arc''==",
+			"==The '''Foo''' and L'''Arc''==",
+			"==''''Quoted''''=="
 		];
 		const encoded = headings.map(heading => CloseDiscussion.sectionHeadingText(heading));
 		const expected = [
@@ -101,7 +104,10 @@ describe("CloseDiscussion", function() {
 			"Bold italic word",
 			"Italic both italic",
 			"Foo bar",
-			"Don't stop"
+			"Don't stop",
+			"L'Arc",
+			"The Foo and L'Arc",
+			"'Quoted'"
 		];
 		assert.deepStrictEqual(encoded, expected);
 	});
