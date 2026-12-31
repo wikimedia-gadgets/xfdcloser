@@ -52,8 +52,8 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 				.filter(pageResult => pageResult.getFormattedTarget({raw: true}) === target )
 				.map(pageResult => this.model.discussion.redirects.resolveOne(pageResult.pageName)
 				);
+			// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 			const mergeToTemplate = this.model.venue.wikitext.mergeTo
-				// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 				.replace(/__TARGET__/, () => target)
 				.replace(/__DEBATE__/, () => this.model.discussion.discussionSubpageName)
 				.replace(/__DATE__/, curdate)		
