@@ -132,15 +132,17 @@ class ResultItem {
 		return ( prefix || "" ) + this.selectedResultName + suffix;
 	}
 
+	/**
+	 * @returns {String} e.g. "into [[Foo]]" or "to [[Foo]]", or an empty string if the result isn't merge or redirect, or if the target is invalid
+	 */
 	getFormattedTargetWithPreposition() {
-		if ( !this.selectedResult ) {
+		if ( this.selectedResultName === "merge" ) {
+			return this.getFormattedTarget({prepend: "into "});
+		} else if ( this.selectedResultName === "redirect" ) {
+			return this.getFormattedTarget({prepend: "to "});
+		} else {
 			return "";
-		} else if ( this.selectedResult.name === "custom") {
-			return this.customResultText.trim();
 		}
-		const destination = ((this.selectedResult.name === "merge") && ("into [[" + this.targetPageName.charAt(0).toUpperCase() + this.targetPageName.slice(1) + "]]")) ||
-							((this.selectedResult.name === "redirect") && ("to [[" + this.targetPageName.charAt(0).toUpperCase() + this.targetPageName.slice(1) + "]]"));
-		return (destination || ""); 
 	}
 
 	/**

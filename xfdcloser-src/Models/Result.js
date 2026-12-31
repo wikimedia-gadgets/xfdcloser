@@ -225,7 +225,6 @@ class Result {
 	// Alias
 	getResultText() { return this.getFormattedResult(); }
 
-
 	/**
 	 * @inheritdoc ResultItem.getFormattedTarget
 	 */
@@ -233,8 +232,12 @@ class Result {
 		return this.isMultimode ? "" : this.singleModeResult.getFormattedTarget(format);
 	}
 
+	/**
+	 * AFD only
+	 * @inheritdoc ResultItem.getFormattedTargetWithPreposition
+	 */
 	getFormattedTargetWithPreposition() {
-		if ( this.isMultimode ) {
+		if ( this.isMultimode || this.discussion.venue.type !== "afd" ) {
 			return "";
 		} else {
 			return this.singleModeResult.getFormattedTargetWithPreposition();

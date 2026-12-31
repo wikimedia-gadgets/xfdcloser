@@ -74,7 +74,7 @@ describe("AddBeingDeleted", function() {
 			options
 		});
 		task = new AddOldXfd(model, widgets);
-		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge into [[Template:Qux]]";
+		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge";
 	});
 	it("beforeEach is ok", function() {
 		assert.ok(true);
@@ -82,7 +82,7 @@ describe("AddBeingDeleted", function() {
 	it("makes old xfd wikitext", function() {
 		assert.deepStrictEqual(
 			task.makeOldxfdWikitext(),
-			"{{Old TfD|date= 18 March 2020 |result='''merge''' into [[Template:Qux]] |disc=Foo and bar}}\n"
+			"{{Old TfD|date= 18 March 2020 |result=merge |disc=Foo and bar}}\n"
 		);
 	});
 	it("makes new wikitext (no page content)", function() {
@@ -105,7 +105,7 @@ describe("AddBeingDeleted", function() {
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
 			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
-				" |date2=18 March 2020 |result2='''Merge''' into [[Template:Qux]] |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\n"
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\n"
 		);
 	});
 	it("makes new wikitext (1 old TFD banner and other content)", function() {
@@ -116,7 +116,7 @@ describe("AddBeingDeleted", function() {
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
 			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
-				" |date2=18 March 2020 |result2='''Merge''' into [[Template:Qux]] |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
 		);
 	});
 	it("makes new wikitext (Old Afd multi)", function() {
@@ -124,7 +124,7 @@ describe("AddBeingDeleted", function() {
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
 			"{{Old XfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
-				" |date2=18 March 2020 |result2='''Merge''' into [[Template:Qux]] |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
 		);
 	});
 	it("makes new wikitext (Old Afd multi and old TFD banner)", function() {
@@ -136,7 +136,7 @@ describe("AddBeingDeleted", function() {
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
 			"{{Old XfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
 				" |date2=18 June 2019 |result2='''Keep''' |page2=" + page2 +
-				" |date3=18 March 2020 |result3='''Merge''' into [[Template:Qux]] |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
+				" |date3=18 March 2020 |result3='''Merge''' |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
 		);
 	});
 	[
@@ -147,7 +147,7 @@ describe("AddBeingDeleted", function() {
 			const params = " |date1=1 June 2010 |result1='''Keep''' |page1=Page A |date2=1 June 2015 |result2='''No consensus''' |page2=Page B";
 			assert.strictEqual(
 				task.makeNewWikitext(`{{${templateName}${params}}}\nLoremipsum`, "Template talk:Foo"),
-				`{{Old XfD multi${params} |date3=18 March 2020 |result3='''Merge''' into [[Template:Qux]] |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum`
+				`{{Old XfD multi${params} |date3=18 March 2020 |result3='''Merge''' |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum`
 			);
 		});
 	});
@@ -187,7 +187,7 @@ describe("AddBeingDeleted", function() {
 		discussion.sectionHeader = "A$$AP";
 		assert.strictEqual(
 			task.makeOldxfdWikitext(),
-			"{{Old TfD|date= 18 March 2020 |result='''merge''' into [[Template:Qux]] |disc=A$$AP}}\n"
+			"{{Old TfD|date= 18 March 2020 |result=merge |disc=A$$AP}}\n"
 		);
 	});
 	it("keeps dollar signs in an existing banner", function() {
@@ -195,7 +195,53 @@ describe("AddBeingDeleted", function() {
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
 			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP"+
-				" |date2=18 March 2020 |result2='''Merge''' into [[Template:Qux]] |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
 		);
+	});
+});
+
+describe("AddOldXfd: target of the result", function() {
+	const makeTask = (venue, resultName, target) => {
+		const discussion = new Discussion({
+			id: "id",
+			venue,
+			pages: [mw.Title.newFromText("Foo")],
+			discussionPageName: `${venue.subpagePath}Foo`,
+			sectionHeader: "Foo",
+			sectionNumber: 1,
+			firstCommentDate: new Date("2020-03-18T12:22Z"),
+			isRelisted: false,
+			userIsSysop: true
+		});
+		discussion.nominationDate = discussion.firstCommentDate;
+		const result = new Result({ discussion, type: "close", userIsSysop: true });
+		result.singleModeResult.setSelectedResultName(resultName);
+		result.singleModeResult.setTargetPageName(target || "");
+		result.singleModeResult.setCustomResultText("moved to draftspace");
+		const options = new Options({ result, venue, userIsSysop: true });
+		return new AddOldXfd(new TaskItem({ taskName: "foo", relaventPageNames: ["Foo"], discussion, result, options }), widgets);
+	};
+	[
+		["merge", "bar", "{{Old XfD multi |date=18 March 2020 |result='''merge''' into [[Bar]] |page=Foo}}\nLorem ipsum"],
+		["redirect", "Bar#Section", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' to [[Bar#Section]] |page=Foo}}\nLorem ipsum"],
+		["redirect", "Category:Bar", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' to [[:Category:Bar]] |page=Foo}}\nLorem ipsum"],
+		["keep", "", "{{Old XfD multi |date=18 March 2020 |result='''keep''' |page=Foo}}\nLorem ipsum"],
+		["custom", "", "{{Old XfD multi |date=18 March 2020 |result='''moved to draftspace''' |page=Foo}}\nLorem ipsum"]
+	].forEach(([resultName, target, expected]) => {
+		it(`makes an AFD banner for ${resultName}${target && ` with target ${target}`}`, function() {
+			assert.strictEqual(makeTask(Venue.Afd(), resultName, target).makeNewWikitext("Lorem ipsum", "Talk:Foo"), expected);
+		});
+	});
+	it("only capitalizes and bolds the result when adding to an existing AFD banner", function() {
+		const wikitext = "{{Old XfD multi |date=1 June 2010 |result='''keep''' |page=Foo}}";
+		const expected = "{{Old XfD multi |date=1 June 2010 |result='''keep''' |page=Foo |date2=18 March 2020 |result2='''Merge''' into [[Bar]] |page2=Foo}}";
+		assert.strictEqual(makeTask(Venue.Afd(), "merge", "Bar").makeNewWikitext(wikitext, "Talk:Foo"), expected);
+	});
+	it("doesn't change MFD banners", function() {
+		const expected = "{{Old MfD |date=18 March 2020 |result='''merge''' |page=Foo}}\n";
+		assert.strictEqual(makeTask(Venue.Mfd(), "merge", "Bar").makeOldxfdWikitext(), expected);
+	});
+	it("doesn't repeat a custom result in the edit summary", function() {
+		assert.ok(makeTask(Venue.Afd(), "custom").model.getEditSummary().endsWith("closed as moved to draftspace"));
 	});
 });

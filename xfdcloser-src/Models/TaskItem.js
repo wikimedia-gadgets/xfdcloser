@@ -128,7 +128,7 @@ class TaskItem {
 			// Deleting talk pages using CSD G8
 			? `[[${link}]]`
 			// Closing XFDs
-			: `[[${link}]] closed as ${this.result.getResultText() + " " + this.result.getFormattedTargetWithPreposition()}`.trim();
+			: `[[${link}]] closed as ${this.result.getResultText()} ${this.result.getFormattedTargetWithPreposition()}`.trim();
 		return prefix + main;
 	}
 
