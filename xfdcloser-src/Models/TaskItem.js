@@ -1,4 +1,5 @@
 import { OO } from "../../globals";
+import { uniqueArray } from "../util";
 // <nowiki>
 
 // Value for indtertimate progress per https://doc.wikimedia.org/oojs-ui/master/js/#!/api/OO.ui.ProgressBarWidget
@@ -132,17 +133,17 @@ class TaskItem {
 	}
 
 	/**
-	 * @returns {String[]} relevant page names with redirects resolved
+	 * @returns {String[]} relevant page names with redirects resolved, without duplicates
 	 */
 	getResolvedPageNames() {
-		return this.discussion.redirects.resolve(this.pageNames);
+		return uniqueArray(this.discussion.redirects.resolve(this.pageNames));
 	}
 
 	/**
-	 * @returns {String[]} relevant talk page names with redirects resolved
+	 * @returns {String[]} relevant talk page names with redirects resolved, without duplicates
 	 */
 	getResolvedTalkpagesNames() {
-		return this.discussion.redirects.resolveTalks(this.pageNames);
+		return uniqueArray(this.discussion.redirects.resolveTalks(this.pageNames));
 	}
 
 	getPageResults(resultType) {

@@ -41,7 +41,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 
 	/**
 	 * @param {ResultItem} pageResult
-	 * @returns {Boolean} page is merged into itself, so it doesn't need merge templates
+	 * @returns {Boolean} page is merged into itself
 	 */
 	isMergeIntoSelf(pageResult) {
 		const resolvedPageName = this.model.discussion.redirects.resolveOne(pageResult.pageName);
@@ -49,10 +49,28 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 	}
 
 	/**
-	 * @returns {Merger[]} mergers, excluding pages that are merged into themselves
+	 * @param {ResultItem} pageResult
+	 * @returns {Boolean} page is merged into itself, and another page is also merged into it
+	 */
+	isRedundantMergeIntoSelf(pageResult) {
+		return this.isMergeIntoSelf(pageResult) && this.model.getPageResults().some(
+			otherResult => otherResult.hasTargetPage(pageResult.targetPageName) && !this.isMergeIntoSelf(otherResult)
+		);
+	}
+
+	/**
+	 * @param {String} [resultType]
+	 * @returns {ResultItem[]} page results that need merge templates
+	 */
+	getPageResultsToTag(resultType) {
+		return this.model.getPageResults(resultType).filter(pageResult => !this.isRedundantMergeIntoSelf(pageResult));
+	}
+
+	/**
+	 * @returns {Merger[]} mergers, excluding redundant merges of pages into themselves
 	 */
 	getMergers() {
-		const pageResults = this.model.getPageResults().filter(pageResult => !this.isMergeIntoSelf(pageResult));
+		const pageResults = this.getPageResultsToTag();
 		const targets = uniqueArray(
 			pageResults.map(pageResult => pageResult.getFormattedTarget({raw: true}))
 		);
@@ -107,8 +125,8 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.aborted ) return rejection("aborted");
 		if ( this.model.venue.type !== "afd" ) return rejection("unexpectedVenue");
 
-		const targetPageResults = this.model.getPageResults("merge").filter(
-			pageResult => pageResult.hasTargetPage(page.title) && !this.isMergeIntoSelf(pageResult)
+		const targetPageResults = this.getPageResultsToTag("merge").filter(
+			pageResult => pageResult.hasTargetPage(page.title)
 		);
 		if ( !targetPageResults.length ) {
 			return rejection("unexpectedTarget");
@@ -133,16 +151,25 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.aborted ) return rejection("aborted");
 
 		const merger = this.getMergers().find(merger => merger.from.includes(page.title));
-		const isMergedIntoSelf = this.model.getPageResults().some(
-			pageResult => pageResult.hasTargetPage(page.title) && this.isMergeIntoSelf(pageResult)
+		const isRedundantMerge = this.model.getPageResults().some(
+			pageResult => pageResult.hasTargetPage(page.title) && this.isRedundantMergeIntoSelf(pageResult)
 		);
-		if ( !merger && isMergedIntoSelf ) {
+		if ( !merger && isRedundantMerge ) {
 			return RemoveNomTemplates.transform(this, page);
 		}
 		if ( !merger ) {
 			return rejection("unexpectedTitle");
 		}
 		return RemoveNomTemplates.transform(this, page, merger.mergeToTemplate);
+	}
+
+	/**
+	 * A nominated page can also be a merge target, which is edited at the same time. Setting baserevid makes MediaWiki report a conflict between those edits, instead of letting this one overwrite the {{Being merged from}} template.
+	 */
+	transformNominatedPageRevision(page) {
+		return $.when(this.transformNominatedPage(page)).then(
+			editParams => ({...editParams, baserevid: page.revisions[0].revid})
+		);
 	}
 
 	doTask() {
@@ -154,7 +181,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		// Filter out targets which are also nominated pages
 		const mergersToNotNominatedPages = mergers.filter(merger => !merger.isNominatedPage);
 		const afdMergePageResults = this.model.venue.type === "afd"
-			? this.model.getPageResults("merge").filter(pageResult => !this.isMergeIntoSelf(pageResult))
+			? this.getPageResultsToTag("merge")
 			: [];
 		const beingMergedFromTargets = uniqueArray(
 			afdMergePageResults.map(pageResult =>
@@ -202,8 +229,8 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 
 		const editNominatedPages = this.api.editWithRetry(
 			this.model.getResolvedPageNames(),
-			null,
-			page => this.transformNominatedPage(page),
+			{rvprop: "ids|content|timestamp"},
+			page => this.transformNominatedPageRevision(page),
 			() => this.model.trackStep(),
 			(code, error, title) => this.handlePageError(code, error, title)
 		).catch( (errortype, code, error) => {
