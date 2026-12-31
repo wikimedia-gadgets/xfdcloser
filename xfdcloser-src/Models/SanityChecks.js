@@ -87,11 +87,32 @@ class SanityChecks {
 	}
 
 	/**
+	 * Check for pages that are merged into themselves, when no other page is merged into them. Merging pages A and B into B is fine, but merging only B into B is not.
+	 * @param {ResultItem[]} pageResults
+	 * @param {String} venueType
+	 * @returns {String[]} Warnings, or empty array if there are no warnings
+	 */
+	static mergesIntoSelf(pageResults, venueType) {
+		// At other venues, such as TFD, the merge target is normally one of the nominated pages
+		if ( !["afd", "mfd"].includes(venueType) ) {
+			return [];
+		}
+		const merges = pageResults.filter(pageResult => pageResult.selectedResultName === "merge");
+		return merges
+			.filter( merge => {
+				const mergesIntoThisPage = merges.filter(otherMerge => otherMerge.hasTargetPage(merge.pageName));
+				return mergesIntoThisPage.length === 1 && mergesIntoThisPage[0] === merge;
+			} )
+			.map( merge => `${makeLink(merge.pageName)} will be merged into itself. Check that the merge target is correct.` );
+	}
+
+	/**
 	 * @returns {String[]}
 	 */
 	getWarnings() {
 		const actions = this.options.getOptions().map(optionItem => optionItem.selectedAction);
-		const targets = this.result.getResultsByPage().flatMap(pageResult => {
+		const pageResults = this.result.getResultsByPage();
+		const targets = pageResults.flatMap(pageResult => {
 			return pageResult.showTarget && pageResult.targetPageName || [];
 		});
 		const expectedNamespaces = this.discussion.venue.ns_number;
@@ -99,7 +120,8 @@ class SanityChecks {
 			...SanityChecks.date(this.discussion.isOld, this.discussion.isRelisted),
 			...SanityChecks.massActions(actions, this.discussion.pages.length),
 			...SanityChecks.nominatedPagesNamespaces(this.discussion.pagesNames, expectedNamespaces),
-			...SanityChecks.targetsNamespaces(targets, expectedNamespaces)
+			...SanityChecks.targetsNamespaces(targets, expectedNamespaces),
+			...SanityChecks.mergesIntoSelf(pageResults, this.discussion.venue.type)
 		];
 	}
 

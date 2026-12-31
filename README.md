@@ -76,7 +76,7 @@ As XFDcloser is a gadget, you must have interface-admin rights to deploy to the 
 1. Ensure:
    - changes are committed and merged to master branch of the GitHub repo
    - you are currently on the master branch, and synced with GitHub repo
-2. Create a scripts/credentials.json file, following the format specified in scripts/credentials.example.json
+2. Create a scripts/credentials.json file, following the format specified in scripts/credentials.example.json, or set environment variables `API_URL`, `USERNAME` and `PASSWORD`, or `ACCESS_TOKEN`
 3. `npm run deploy`. This will deploy the loader, core script, and stylesheet to the live gadget pages.
 
 For OAuth 2, `scripts/credentials.json` can instead contain `accessToken`. An optional `site` property specifies the API URL used by quick deployment; otherwise it defaults to enwiki.

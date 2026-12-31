@@ -242,4 +242,62 @@ Lorem impsum`
 			code => { assert.strictEqual(code, "unexpectedVenue"); }
 		);
 	});
+	it("keeps dollar signs in page names", function() {
+		discussion.pages = [mw.Title.newFromText("A$$AP")];
+		model.pageNames = discussion.pagesNames;
+		discussion.discussionPageName = "Wikipedia:Articles for deletion/A$$AP";
+		result.singleModeResult.setTargetPageName("Ke$$ha");
+		const [merger] = task.getMergers();
+		const date = dmyDateString(dateNow);
+		assert.strictEqual(merger.mergeToTemplate.trim(), `{{Afd-merge to|Ke$$ha|discussion=A$$AP|date=${date}}}`);
+		assert.strictEqual(merger.mergeFromTemplates[0].trim(), `{{Afd-merge from|A$$AP|discussion=A$$AP|date=${date}}}`);
+	});
+	describe("page merged into itself", function() {
+		const nominationTemplate = `<!-- Please do not remove or change this AfD message until the discussion has been closed. -->
+{{Article for deletion/dated|page=Foo|timestamp=20200617061910|year=2020|month=June|day=17|substed=yes|help=off}}
+<!-- Once discussion is closed, please place on talk page: {{Old AfD multi|page=Foo|date=17 June 2020|result='''keep'''}} -->
+<!-- End of AfD message, feel free to edit beyond this point -->
+`;
+		const summary = "[[Wikipedia:Articles for deletion/discussionName]] closed as merge";
+		let edits;
+		beforeEach(function() {
+			edits = {};
+			task.api = {
+				editWithRetry(titles, getParams, transform, onSuccess) {
+					titles.forEach(title => {
+						const params = transform({title, content: `${nominationTemplate}Lorem ipsum`});
+						edits[title] = [...(edits[title] || []), params];
+						onSuccess();
+					});
+					return $.Deferred().resolve();
+				}
+			};
+		});
+
+		it("only removes the nomination template if nothing else is merged into it", function() {
+			discussion.pages = [mw.Title.newFromText("Foo")];
+			model.pageNames = ["Foo"];
+			result.singleModeResult.setTargetPageName("foo#Section");
+			return task.doTask().then(() => {
+				assert.deepStrictEqual(edits, {
+					"Foo": [{ text: "Lorem ipsum", summary }]
+				});
+			});
+		});
+		it("doesn't list the target as one of its own sources if another page is merged into it", function() {
+			result.singleModeResult.setTargetPageName("Bar");
+			return task.doTask().then(() => {
+				assert.deepStrictEqual(edits, {
+					"Bar": [
+						{
+							prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+							summary
+						},
+						{ text: "Lorem ipsum", summary }
+					],
+					"Foo": [{ text: `{{Afd-merge to|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem ipsum`, summary }]
+				});
+			});
+		});
+	});
 });

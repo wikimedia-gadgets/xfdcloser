@@ -39,11 +39,12 @@ Venue.prototype.updateNomTemplateAfterRelist = function(wikitext, today, section
 	if ( matches.length > 1 ) {
 		throw new Error("Multiple nomination templates on page");
 	}
+	// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 	return wikitext.replace(
 		this.regex.relistPattern,
-		this.wikitext.relistReplace
+		() => this.wikitext.relistReplace
 			.replace("__TODAY__", today)
-			.replace("__SECTION_HEADER__", sectionHeader)
+			.replace("__SECTION_HEADER__", () => sectionHeader)
 	);
 };
 // ---------- Venue-specific instances  ----------------------------------------------------------- */
@@ -64,8 +65,8 @@ Venue.Mfd = () => new Venue("mfd", {
 		closeBottom:	"{{subst:Mfd bottom}}",
 		oldXfd:			"{{Old MfD |date=__DATE__ |result='''__RESULT__''' |page=__SUBPAGE__}}"+
             "\n",
-		mergeFrom:		"{{mfd-mergefrom|__NOMINATED__|__DEBATE__|__DATE__}}\n",
-		mergeTo:		"{{mfd-mergeto|__TARGET__|__DEBATE__|__DATE__|__TARGETTALK__}}\n",
+		mergeFrom:		"{{Mfd-merge from|__NOMINATED__|__DEBATE__|__DATE__}}\n",
+		mergeTo:		"{{Mfd-merge to|__TARGET__|__DEBATE__|__DATE__|__TARGETTALK__}}\n",
 		alreadyClosed:	"{{#ifeq:{{FULLPAGENAME}}|Wikipedia:Miscellany for deletion|"+
             "{{collapse bottom}}|}}"
 	},
@@ -170,7 +171,7 @@ Venue.Tfd = () => {
 		wikitext: {
 			closeTop:		"{{subst:Tfd top|'''__RESULT__'''}}__TO_TARGET____RATIONALE__ __SIG__",
 			closeBottom:	"{{subst:Tfd bottom}}",
-			oldXfd:			"{{oldtfdfull|date= __DATE__ |result=__RESULT__ |disc=__SECTION__}}\n",
+			oldXfd:			"{{Old TfD|date= __DATE__ |result=__RESULT__ |disc=__SECTION__}}\n",
 			pagelinks:		"* {{tfd links|__PAGE__}}\n",
 			relistReplace:	"Wikipedia:Templates for discussion/Log/__TODAY__#",
 			alreadyClosed:	"<!-- Tfd top -->"
@@ -224,9 +225,9 @@ Venue.Tfd = () => {
 		}
 		return wikitext.replace(
 			tfdVenue.regex.relistPattern,
-			tfdVenue.wikitext.relistReplace
+			() => tfdVenue.wikitext.relistReplace
 				.replace("__TODAY__", today)
-				.replace("__SECTION_HEADER__", sectionHeader)
+				.replace("__SECTION_HEADER__", () => sectionHeader)
 		);
 	};
 	return tfdVenue;

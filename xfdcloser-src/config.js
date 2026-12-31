@@ -1,6 +1,5 @@
 import { $, mw } from "../globals";
 import Venue from "./Venue";
-const scriptVersion = require("../package.json").version; // eslint-disable-line no-undef
 // <nowiki>
 
 let mwConfig = mw.config.get( [
@@ -16,10 +15,6 @@ mwConfig.namespaces = $.extend({}, mwConfig.wgFormattedNamespaces, {0: "article"
 const months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 let config = {
-	// Script info
-	script: {
-		version: scriptVersion
-	},
 	// API edit tag for all XFDcloser write operations
 	editTag: "XFDcloser",
 	// MobileFrontend detection, which renders discussion pages differently

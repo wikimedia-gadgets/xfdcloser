@@ -6,7 +6,7 @@ const path = require("path");
 const vm = require("vm");
 
 describe("scripts/deploy.js", function() {
-	async function runDeployment(credentials, { site = true, interactive = false } = {}) {
+	async function runDeployment(credentials, { site = true, interactive = false, service = false } = {}) {
 		const requests = [];
 		const server = http.createServer((request, response) => {
 			let body = "";
@@ -38,7 +38,7 @@ describe("scripts/deploy.js", function() {
 		try {
 			const apiUrl = `http://127.0.0.1:${server.address().port}/w/api.php`;
 			const fakeFs = {
-				existsSync: () => true,
+				existsSync: () => credentials !== null,
 				readFileSync: file => file.endsWith("credentials.json")
 					? JSON.stringify(site ? { ...credentials, site: apiUrl } : credentials)
 					: "test content"
@@ -50,7 +50,10 @@ describe("scripts/deploy.js", function() {
 			const source = fs.readFileSync(path.join(__dirname, "../../scripts/deploy.js"), "utf8");
 			const run = vm.runInNewContext(source, {
 				__dirname: path.join(__dirname, "../../scripts"),
-				process: { argv: interactive ? ["node", "deploy.js"] : ["node", "deploy.js", "--quick"] },
+				process: {
+					argv: interactive ? ["node", "deploy.js"] : ["node", "deploy.js", "--quick"],
+					env: service ? {IN_DEPLOY_SERVICE: "1", API_URL: apiUrl, ACCESS_TOKEN: "service-token"} : {}
+				},
 				console: { log: (...args) => logs.push(args.join(" ")), error: (...args) => logs.push(args.join(" ")) },
 				require: name => {
 					if (name === "fs") return fakeFs;
@@ -76,6 +79,15 @@ describe("scripts/deploy.js", function() {
 		}
 	}
 
+	for (const credentials of [null, { site: "https://local.invalid/api.php", accessToken: "file-token" }]) {
+		it(`uses the Gadget Deploy environment ${credentials ? "over local credentials" : "without a credentials file"}`, async function() {
+			const { requests, urls, apiUrl } = await runDeployment(credentials, { site: false, service: true });
+			assert.deepStrictEqual(urls, [apiUrl]);
+			assert.ok(requests.every(request => request.authorization === "Bearer service-token"));
+			assert.strictEqual(requests.filter(request => request.params.get("action") === "edit").length, 3);
+		});
+	}
+
 	for (const auth of [
 		{ name: "OAuth 2", credentials: { accessToken: "test-access-token" }, site: true },
 		{ name: "bot passwords without a site", credentials: { username: "Test@Bot", password: "test-password" }, site: false }
@@ -92,7 +104,7 @@ describe("scripts/deploy.js", function() {
 			]);
 			assert.ok(edits.every(edit => edit.params.get("token") === "edit-token"));
 			assert.ok(edits.every(edit => edit.params.get("text") === "test content" &&
-				edit.params.get("summary").endsWith(" at abc123: Updated from repository")));
+				edit.params.get("summary") === "abc123: Updated from repository"));
 			if (auth.credentials.accessToken) {
 				assert.ok(requests.every(request => request.authorization === "Bearer test-access-token"));
 				assert.ok(!requests.some(request => request.params.get("action") === "login"));
@@ -121,6 +133,6 @@ describe("scripts/deploy.js", function() {
 			"MediaWiki:Gadget-XFDcloser-core.js",
 			"MediaWiki:Gadget-XFDcloser-core.css"
 		]);
-		assert.ok(edits.every(edit => edit.params.get("summary").endsWith(" at abc123: custom summary")));
+		assert.ok(edits.every(edit => edit.params.get("summary") === "abc123: custom summary"));
 	});
 });

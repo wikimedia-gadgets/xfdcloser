@@ -4,7 +4,6 @@ import UnlinkWindowController from "../Controllers/UnlinkWindowController";
 import UnlinkSummaryPanel from "./UnlinkSummaryPanel";
 import UnlinkTaskPanel from "./UnlinkTaskPanel";
 import DraggableMixin from "../Mixins/DraggableMixin";
-import appConfig from "../config";
 // <nowiki>
 
 function UnlinkWindow( config ) {
@@ -19,8 +18,7 @@ UnlinkWindow.static.title = () => $("<span>").css({"font-weight":"normal"}).appe
 	$("<a>").css({"font-weight": "bold"}).attr({"href": mw.util.getUrl("WP:XFDC"), "target": "_blank"}).text("XFDcloser"),
 	"/Unlink (",
 	$("<a>").attr({"href": mw.util.getUrl("WT:XFDC"), "target": "_blank"}).text("talk"),
-	") ",
-	$("<span>").css({"font-size":"90%"}).text("v"+appConfig.script.version)
+	")"
 );
 UnlinkWindow.static.size = "large";
 UnlinkWindow.static.actions = [
