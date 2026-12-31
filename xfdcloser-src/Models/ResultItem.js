@@ -136,7 +136,7 @@ class ResultItem {
 	 * @returns {String} word to use between the result and its target, e.g. "redirect to", "merge into"
 	 */
 	get targetPreposition() {
-		return this.selectedResultName === "merge" ? "into" : "to";
+		return this.selectedResult && this.selectedResult.targetPreposition || "to";
 	}
 
 	/**

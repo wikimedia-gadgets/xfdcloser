@@ -170,6 +170,7 @@ const resultsData = [
 		label: "Merge",
 		title: "Close discussion as \"merge\"",
 		requireTarget: true,
+		targetPreposition: "into",
 		allowSoft: true,
 		allowSelectively: true,
 		venues: ["afd"],
