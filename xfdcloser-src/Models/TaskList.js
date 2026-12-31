@@ -246,6 +246,24 @@ class TaskList {
 			}
 		}
 
+		// CFDW
+		const cfdwPageResults = resultsbyPage.filter(result => {
+			const optionValues = this.options.getOptionValues(result.selectedResultName);
+			const action = optionValues && optionValues.action;
+			return action === "cfdw" || action === "cfdwRedirect";
+		});
+		if (cfdwPageResults.length) {
+			tasks.push(
+				new TaskItem({
+					taskName: "AddToCfdw",
+					relaventPageNames: cfdwPageResults.map(result => result.pageName),
+					discussion: this.discussion,
+					result: this.result,
+					options: this.options
+				})
+			);
+		}
+
 		// AFD - remove merge templates.
 		// AFD and MFD - add merge templates.
 		// Always do the removeMergeTask first, and the addMergeTask second. The order is important so that we don't go removing the recently added merge templates.
