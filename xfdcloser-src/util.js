@@ -494,7 +494,34 @@ const cleanupVoidTemplates = function(wikitext) {
  */
 const isInsideClosedDiscussionBox = $heading => $heading.closest("div.xfd-closed").length > 0;
 
+/**
+ * @param {Array} array
+ * @param {Number} size Maximum length of each chunk
+ * @returns {Array[]}
+ */
+function chunkArray(array, size) {
+	const chunkCount = Math.ceil(array.length / size);
+	return Array.from({ length: chunkCount }, (_item, index) => array.slice(index * size, (index + 1) * size));
+}
+
+/**
+ * Like Array#map for functions that return promises, but waits for each promise before starting the next one
+ * @param {Array} array
+ * @param {Function} asyncFunction
+ * @returns {Promise<Array>} resolved with an array of results, or rejected as soon as one of the promises is rejected
+ */
+function mapInSequence(array, asyncFunction) {
+	return array.reduce(
+		(previousResults, item) => previousResults.then(
+			results => asyncFunction(item).then(result => [...results, result])
+		),
+		$.Deferred().resolve([])
+	);
+}
+
 export {
+	chunkArray,
+	mapInSequence,
 	encodeForUrl,
 	encodeForWikilinkFragment,
 	makeLink,

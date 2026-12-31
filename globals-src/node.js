@@ -22,6 +22,9 @@ const mw  = {
 		get: () => ({wgUserGroups: [], wgPageName:"wgPageName"})
 	},
 	Api: () => {},
+	user: {
+		getRights: () => $.Deferred().resolve(["noratelimit"])
+	},
 	util: {
 		escapeRegExp: function(str){return str.replace(/([\\{}()|.?*+\-^$[\]])/g,"\\$1");}
 	}

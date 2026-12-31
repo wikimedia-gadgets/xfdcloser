@@ -18,7 +18,7 @@ class TaskItemController {
 	constructor(model, widget) {
 		this.model = model;
 		this.widget = widget;
-		this.api = API;
+		this.api = API.withAbortCheck(() => this.model.aborted);
 		this._doingTask = false;
 
 		this.model.connect(this, {update: "updateFromModel"});

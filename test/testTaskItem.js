@@ -526,5 +526,12 @@ describe("TaskItem", function() {
 			taskItem.setAborted();
 			assert.deepStrictEqual(taskItem.label, "some task: Aborted (after completing 1/2)");
 		});
+		it("still shows the \"Aborted\" message after the remaining steps are cancelled", function() {
+			taskItem.trackStep();
+			taskItem.setAborted();
+			taskItem.trackStep("failed");
+			taskItem.setDone();
+			assert.deepStrictEqual(taskItem.label, "some task: Aborted (after completing 1/2)");
+		});
 	});
 });

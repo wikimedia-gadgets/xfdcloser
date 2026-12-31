@@ -9,7 +9,7 @@ export default class UpdateNewLogPage extends TaskItemController {
 	}
 
 	transform(page) {
-		if ( this.aborted ) return rejection("Aborted");
+		if ( this.model.aborted ) return rejection("aborted");
 
 		// Check there's a corresponding nominated page
 		const pageName = this.model.getResolvedPageNames().find(pagename => pagename === docToModule(page.title));
@@ -41,7 +41,7 @@ export default class UpdateNewLogPage extends TaskItemController {
 	}
 
 	doTask() {
-		if ( this.aborted ) return rejection("Aborted");
+		if ( this.model.aborted ) return rejection("aborted");
 
 		const pageNames = this.model.getResolvedPageNames().map(moduleToDoc);
 		this.model.setTotalSteps(pageNames.length);

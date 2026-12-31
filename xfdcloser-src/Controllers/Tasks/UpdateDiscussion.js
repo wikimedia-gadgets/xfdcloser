@@ -29,11 +29,11 @@ export default class UpdateDiscussion extends TaskItemController {
 	}
 
 	doTask() {
-		if ( this.aborted ) return rejection("aborted");
+		if ( this.model.aborted ) return rejection("aborted");
 
 		this.model.setTotalSteps(1);
 		this.model.setDoing();
-		return this.api.postWithToken("csrf", this.getParams()).then(
+		return this.api.queueEdit(this.getParams()).then(
 			() => this.model.trackStep(),
 			(code, error) => {
 				this.handlePageError(code, error, this.model.discussion.discussionPageName);

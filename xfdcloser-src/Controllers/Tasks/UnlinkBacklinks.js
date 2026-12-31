@@ -102,31 +102,18 @@ export default class  UnlinkBacklinks extends TaskItemController {
 			return;
 		}
 		this.model.setTotalSteps( selection.items.length);
-		const batchedPageNames = selection.items.reduce((batches, title) => {
-			if (batches[batches.length-1].length === 50) {
-				batches[batches.length] = [title];
-			} else {
-				batches[batches.length-1].push(title);
-			}
-			return batches;
-		}, [[]]);
-
-		const editPromises = batchedPageNames.map(
-			batch => this.api.editWithRetry(
-				batch,
-				{
-					prop: "categories|revisions",
-					clcategories: "Category:All disambiguation pages",
-				},
-				page => this.transform(page),
-				() => this.model.trackStep(),
-				(code, error, title) => this.handlePageError(code, error, title)
-			).catch(
-				(errortype, code, error) => this.handleOverallError(errortype, code, error)
-			)
+		return this.api.editWithRetry(
+			selection.items,
+			{
+				prop: "categories|revisions",
+				clcategories: "Category:All disambiguation pages",
+			},
+			page => this.transform(page),
+			() => this.model.trackStep(),
+			(code, error, title) => this.handlePageError(code, error, title)
+		).catch(
+			(errortype, code, error) => this.handleOverallError(errortype, code, error)
 		);
-
-		return $.when.apply(null, editPromises);
 	}
 	
 	/**
@@ -251,7 +238,7 @@ export default class  UnlinkBacklinks extends TaskItemController {
 	queueMultiButtonConfirm(params) {
 		const previousPrompt = this.queuedPrompts.length && this.queuedPrompts[this.queuedPrompts.length-1];
 		const prompt = $.when(previousPrompt).then(() => {
-			if ( this.aborted ) return rejection("aborted");
+			if ( this.model.aborted ) return rejection("aborted");
 
 			return multiButtonConfirm(params);
 		});
