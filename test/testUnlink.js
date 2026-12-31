@@ -173,13 +173,28 @@ describe("unlink function", function() {
 		assert.strictEqual(unlink(portals, ["Portal:Foo"], 0), "{{Portal|A$$AP}}");
 	});
 	it("removes imagemap regions that contain a removed link", function() {
-		const makeImagemap = regions => `<imagemap>\nFile:Example.jpg|thumb|Photo of [[Foo]]\n${regions}desc bottom-left\n</imagemap>\n[[Foo]] text`;
-		const wikitext = makeImagemap("poly 1 2 3 4 5 6 [[Foo|Label]]\nrect 1 2 3 4 [[foo]]\ncircle 1 2 3 [[Bar]]\ndefault [[Foo]]\n");
-		const expected = makeImagemap("circle 1 2 3 [[Bar]]\n").replace(/\[\[Foo\]\]/g, "Foo");
+		const wikitext = `<imagemap>
+File:Example.jpg|thumb|Photo of [[Foo]]
+poly 1 2 3 4 5 6 [[Foo|Label]]
+rect 1 2 3 4 [[foo]]
+circle 1 2 3 [[Bar]]
+default [[Foo]]
+desc bottom-left
+</imagemap>
+[[Foo]] text`;
+		const expected = `<imagemap>
+File:Example.jpg|thumb|Photo of Foo
+circle 1 2 3 [[Bar]]
+desc bottom-left
+</imagemap>
+Foo text`;
 		assert.strictEqual(unlink(wikitext, ["Foo"], 0), expected);
 	});
 	it("keeps imagemap regions that link to a page whose title only differs in capitalization", function() {
-		const wikitext = "<imagemap>\nFile:Example.jpg\nrect 1 2 3 4 [[Foo Bar]]\n</imagemap>";
+		const wikitext = `<imagemap>
+File:Example.jpg
+rect 1 2 3 4 [[Foo Bar]]
+</imagemap>`;
 		assert.strictEqual(unlink(wikitext, ["Foo bar"], 0), wikitext);
 	});
 });
