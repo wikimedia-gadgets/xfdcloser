@@ -95,5 +95,23 @@
 		"sourcePage": "Black Zero",
 		"nominationName": "Wikipedia:Articles for deletion/Black Zero",
 		"expectedWikicode": "{{About|Foo}}\nIntro\n{{Infobox <!--comment-->\n|a = b\n}}Text\n"
+	},
+	"leave templates alone if their name only starts with the name of a merge template": {
+		"oldWikicode": "{{Included list|Foo bar}}\n{{Include-USGov|Foo bar}}\n{{Merge partner|Foo bar}}\n{{Merge|Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "{{Included list|Foo bar}}\n{{Include-USGov|Foo bar}}\n{{Merge partner|Foo bar}}\nTest\n"
+	},
+	"allow whitespace, line breaks and comments after the template name": {
+		"oldWikicode": "{{Merge from |1=Foo bar}}\n{{Merge from\n|1=Foo bar\n}}\n{{Merge from<!-- comment -->|1=Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "Test\n"
+	},
+	"remove aliases whose names start with the name of another merge template": {
+		"oldWikicode": "{{Merge discussion|Foo bar}}\n{{Merge-multiple-to|Foo bar}}\n{{Being merged into|Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "Test\n"
 	}
 }

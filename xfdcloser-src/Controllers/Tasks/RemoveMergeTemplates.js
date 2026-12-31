@@ -175,9 +175,9 @@ export default class RemoveMergeTemplates extends TaskItemController {
 
 			"Merge from", /* aliases: */ "Merge-from", "Include", "Mergefrom-multiple", "Multiplemergefrom", "Mergefrommulti", "Mergefrommultiple", "Multimergefrom", "Mergefrom-category", "MergeFrom", "Mergefrom", "Merge from draft", "Merge from AfD",
 
-			"Merge to", /* aliases: */ "Merge-to", "Mergeinto", "MergePartial", "MergetoCat", "Mergelist", "Mergeto-disputed", "Mergeto-multiple", "Multiplemergeinto", "Multiplemergeto", "Multiple-merge-to", "Merge into", "MergeTo", "Mergeto", "Merge to article", "Merge2", "Merge-into",
+			"Merge to", /* aliases: */ "Merge-to", "Mergeinto", "MergePartial", "MergetoCat", "Mergelist", "Mergeto-disputed", "Mergeto-multiple", "Multiplemergeinto", "Multiplemergeto", "Merge-multiple-to", "Merge into", "MergeTo", "Mergeto", "Merge to article", "Merge2", "Merge-into", "Merge discussion",
 
-			"Being merged to", /* aliases: */ "Merging to", "Being Merge to", "Being merge to", "Merging into", "Merginginto", "Mergingto", "Merging-to",
+			"Being merged to", /* aliases: */ "Merging to", "Being Merge to", "Being merge to", "Merging into", "Merginginto", "Mergingto", "Merging-to", "Being merged into",
 
 			"Being merged", /* aliases: */ "Merging", "Mergingsectionto",
 
@@ -209,7 +209,8 @@ export default class RemoveMergeTemplates extends TaskItemController {
 
 		// Process all other templates
 		const templatePatterns = allTemplates.map(t => t.replace(/ /g, "[_ ]")).join("|");
-		const templateOpenRegex = new RegExp(`^{{(${templatePatterns})(?:\\s|\\|)?`, "i");
+		const endOfTemplateName = "[\\s_]*(?:\\||}}|<!--)";
+		const templateOpenRegex = new RegExp(`^{{(?:${templatePatterns})${endOfTemplateName}`, "i");
 		let changed = true;
 		while (changed) {
 			changed = false;
