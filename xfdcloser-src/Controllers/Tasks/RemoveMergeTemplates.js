@@ -163,7 +163,7 @@ export default class RemoveMergeTemplates extends TaskItemController {
 	}
 
 	/**
-	 * Look at every instance of {{Merge}}, {{merge from}}, {{Merge to}}, {{Article for deletion/dated}}, {{being merged to}}, {{being merged}}, {{being merged from}}, {{Merge portions from}}, or one of their aliases, and remove every one where the Source page or the NominationName appear {{inside it}}. Don't check the parameter names at all, just their values.
+	 * Look at every instance of {{Merge}}, {{merge from}}, {{Merge to}}, {{Article for deletion/dated}}, {{being merged to}}, {{being merged}}, {{being merged from}}, {{Merge portions from}}, or one of their aliases, and remove every one where the source page or the nomination is the value of any of its parameters.
 	 *
 	 * When removing {{Article for deletion/dated}} or one of its aliases, also remove the <!-- hidden comments --> around it.
 	 */
@@ -189,8 +189,6 @@ export default class RemoveMergeTemplates extends TaskItemController {
 			"Article for deletion/dated", /* aliases: */ "AfDM", "Afd/dated", "AfD/dated", "Afdm",
 		];
 		const allTemplates = mergeTemplates.concat(afdTemplates);
-		const normalizedSourcePage = this.spacesToUnderscores(sourcePage);
-		const normalizedNominationName = this.spacesToUnderscores(nominationName);
 		
 		// Process AFD templates first, since they have special comments around them that need to be removed as well
 		// The AfD message may be wrapped in <noinclude></noinclude>. Remove those tags too, but only as a pair.
@@ -200,7 +198,7 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		newWikicode = newWikicode.replace(
 			new RegExp(`(?:<noinclude>${afdMessage}</noinclude>|${afdMessage})\\n`, "gis"),
 			(match) => {
-				if (this.spacesToUnderscores(match).includes(normalizedSourcePage) || this.spacesToUnderscores(match).includes(normalizedNominationName)) {
+				if (this.mentionsPages(match, sourcePage, nominationName)) {
 					return "";
 				}
 				return match;
@@ -220,7 +218,7 @@ export default class RemoveMergeTemplates extends TaskItemController {
 					
 					if (fullTemplate && templateOpenRegex.test(fullTemplate)) {
 						// Check if this template should be removed
-						if (this.spacesToUnderscores(fullTemplate).includes(normalizedSourcePage) || this.spacesToUnderscores(fullTemplate).includes(normalizedNominationName)) {
+						if (this.mentionsPages(fullTemplate, sourcePage, nominationName)) {
 							const templateEnd = i + fullTemplate.length;
 							
 							// Check for preceding or trailing newline to also remove
@@ -255,9 +253,30 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		return newWikicode;
 	}
 
-	
-	spacesToUnderscores(str) {
-		return str.replace(/ /g, "_").toLowerCase();
+	/**
+	 * Check if any parameter value or link is the source page, its talk page, or the nomination. The whole page name has to match, so "Foo (film)" doesn't count as a mention of "Foo".
+	 */
+	mentionsPages(wikicode, sourcePage, nominationName) {
+		const charactersNotAllowedInTitles = /[|[\]{}<>\n]/;
+		const templateNamesAndSections = /(?:{{|#)[^|[\]{}<>\n]*/g;
+		// These parameters contain the nomination's name without "Wikipedia:Articles for deletion/"
+		const nominationParameters = ["afd", "page", "discuss", "discussion", "talk"];
+
+		const source = this.normalizePageName(sourcePage);
+		const nomination = this.normalizePageName(nominationName);
+		const nominationSubpage = nomination.replace(/^wikipedia:articles for deletion\//, "");
+
+		return wikicode.replace(templateNamesAndSections, "").split(charactersNotAllowedInTitles).some(part => {
+			const [, parameterName, value] = part.match(/^(?:([^=]*)=)?(.*)$/s);
+			const pageName = this.normalizePageName(value).replace(/^:/, "").replace(/^(?:wp|project):/, "wikipedia:");
+			const isNominationParameter = parameterName !== undefined && nominationParameters.includes(this.normalizePageName(parameterName));
+			return [source, `talk:${source}`, nomination].includes(pageName) ||
+				(isNominationParameter && pageName === nominationSubpage);
+		});
+	}
+
+	normalizePageName(str) {
+		return str.replace(/[\s_]+/g, " ").trim().toLowerCase();
 	}
 
 	/** Function to extract template content between {{ and }} */
