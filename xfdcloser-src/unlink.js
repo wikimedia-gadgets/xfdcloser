@@ -196,6 +196,16 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 	var simple_regex = new RegExp( simple_regex_str, "g" );
 	var named_regex = new RegExp( named_regex_str, "g" );
 	
+	// Remove whole regions from imagemaps, because every region needs a link. Without one, the entire image is replaced by an error message.
+	var imagemap_regex = /<imagemap\b[^>]*>[^]*?<\/imagemap>/gi;
+	var imagemap_region_regex = new RegExp(
+		"^[\\t ]*(?:[Pp]oly|[Rr]ect|[Cc]ircle|[Dd]efault)\\b.*(?:" + simple_regex_str + "|" + named_regex_str + ").*\\n",
+		"gm"
+	);
+	wikitext = wikitext.replace(imagemap_regex, function(imagemap) {
+		return imagemap.replace(imagemap_region_regex, "");
+	});
+
 	// Set index articles for names, which should be treated like disambiguation pages, will contain
 	// one of these templates
 	var name_set_index_regex = /\{\{\s*(?:[Gg]iven[ _]name|[Ss]urnames?|[Nn]ickname|[Ff]irst[ _]name|[Ff]orename|[Dd]isambigN(?:ame|m)?)\s*(?:\|.*?)*?\}\}/g;
