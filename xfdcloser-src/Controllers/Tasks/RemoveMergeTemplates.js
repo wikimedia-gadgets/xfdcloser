@@ -1,86 +1,94 @@
 import TaskItemController from "../TaskItemController";
 import { $, mw } from "../../../globals";
-import { rejection, uniqueArray } from "../../util";
+import stripMergeTemplates from "../../stripMergeTemplates";
+import { rejection } from "../../util";
 // <nowiki>
 
+/**
+ * AFD only (although this is checked in TaskList): Remove merge templates from target pages (for merge and redirect outcomes), and from pages that link to the nomination page (for all outcomes, except those with no automated actions).
+ */
 export default class RemoveMergeTemplates extends TaskItemController {
 	constructor(model, widgets) {
 		super(model, widgets);
 		this.model.setName("Removing merge templates");
 	}
 
-	/**
-	 * AFD only: Remove merge templates from target pages (for merge and redirect outcomes), and remove merge templates from AFD backlinks to the nomination page (for all outcomes).
-	 */
 	doTask() {
-		return this.getPagesToCheck().then(result => this.makeEdits(result));
-	}
-
-	getPagesToCheck() {
-		// Each outcome may have a selected action, such as redirecting pages or "No automated actions".
-		// Exclude page results whose outcome has no action or has "No automated actions" selected.
-		const enabledPageResults = this.model.getPageResults().filter(pageResult => {
-			const action = this.model.options.getOptionValues(pageResult.selectedResultName)?.action;
+		const pageResults = this.model.getPageResults().filter(pageResult => {
+			const action = this.getAction(pageResult);
 			return action && action !== "noActions";
 		});
-		if ( !enabledPageResults.length ) {
-			return $.Deferred().resolve(null).promise();
+		if ( !pageResults.length ) {
+			this.skipTask();
+			return $.Deferred().resolve().promise();
 		}
 
-		// Get target pages
-		const { targetPages, sourcePages } = this.getTargetPages(enabledPageResults);
-		const backlinkSourcePages = enabledPageResults.map(pageResult =>
-			this.model.discussion.redirects.resolveOne(pageResult.pageName)
-		);
+		const targetPages = this.getSourcesByTargetPage(pageResults);
+		const excludedPages = this.getPagesBeingDeletedOrRedirected();
 		this.model.setDoing();
 
-		// Get backlink pages. Return the combined page list and source metadata.
-		const excludedPages = this.getPagesBeingDeletedOrRedirected();
-		return this.getBacklinkPages().then(backlinkPages => ({
-			pages: uniqueArray([...targetPages, ...backlinkPages]).filter(page => !excludedPages.has(page)),
-			backlinkTitles: new Set(backlinkPages),
-			sourcePages,
-			backlinkSourcePages
-		}));
+		return this.getBacklinkPages().then(backlinkPages => {
+			const allSourcePages = pageResults.map(pageResult => this.getResolvedPageName(pageResult));
+			// If a target page is also a backlink, the backlink's source pages are used, because they include the target's.
+			const sourcesByPage = new Map([
+				...targetPages,
+				...backlinkPages.map(page => [page, allSourcePages])
+			]);
+			excludedPages.forEach(page => sourcesByPage.delete(page));
+			return this.editPages(sourcesByPage);
+		});
+	}
+
+	skipTask() {
+		this.model.setTotalSteps(1);
+		this.model.trackStep("skipped");
+	}
+
+	/**
+	 * @returns {String|undefined} Name of the action selected for the page's outcome, such as "redirectAndUpdate" or "noActions"
+	 */
+	getAction(pageResult) {
+		return this.model.options.getOptionValues(pageResult.selectedResultName)?.action;
+	}
+
+	getResolvedPageName(pageResult) {
+		return this.model.discussion.redirects.resolveOne(pageResult.pageName);
+	}
+
+	normalizeTitle(pageName) {
+		return mw.Title.newFromText(pageName).getPrefixedText();
+	}
+
+	/**
+	 * Get the target pages of merge and redirect outcomes. There can be more than one.
+	 * @returns {Map<String, String[]>} source pages to look for in merge templates, by target page. Every target page has the source pages of all targets.
+	 */
+	getSourcesByTargetPage(pageResults) {
+		const mergesAndRedirects = pageResults.filter(pageResult => {
+			const action = this.getAction(pageResult);
+			return (pageResult.selectedResultName === "merge" && action === "mergeAndUpdate") ||
+				(pageResult.selectedResultName === "redirect" && action === "redirectAndUpdate");
+		});
+		const sourcePages = mergesAndRedirects.map(pageResult => this.getResolvedPageName(pageResult));
+		return new Map(mergesAndRedirects.map(pageResult => [
+			this.normalizeTitle(pageResult.getFormattedTarget({raw: true})),
+			sourcePages
+		]));
 	}
 
 	/**
 	 * Pages that are deleted or turned into redirects by this close. Editing them is pointless, and risks recreating a deleted page or overwriting a fresh redirect. Redirect targets are not included.
-	 * @returns {Set<String>} normalized page titles
+	 * @returns {String[]} normalized page titles
 	 */
 	getPagesBeingDeletedOrRedirected() {
-		const excluded = new Set();
-		for (const pageResult of this.model.result.getResultsByPage()) {
-			const action = this.model.options.getOptionValues(pageResult.selectedResultName)?.action;
-			if ( action !== "deletePages" && action !== "redirectAndUpdate" ) continue;
-			const names = [pageResult.pageName, this.model.discussion.redirects.resolveOne(pageResult.pageName)];
-			for (const name of names) {
-				excluded.add(mw.Title.newFromText(name).getPrefixedText());
-			}
-		}
-		return excluded;
+		return this.model.result.getResultsByPage()
+			.filter(pageResult => ["deletePages", "redirectAndUpdate"].includes(this.getAction(pageResult)))
+			.flatMap(pageResult => [pageResult.pageName, this.getResolvedPageName(pageResult)])
+			.map(pageName => this.normalizeTitle(pageName));
 	}
 
 	/**
-	 * Get target pages only for merge and redirect outcomes. Only for AFDs (although this is checked in a different class). It's possible to have more than one target page, so handle that.
-	 */
-	getTargetPages(enabledPageResults) {
-		const pageResults = enabledPageResults.filter(pageResult => {
-			const action = this.model.options.getOptionValues(pageResult.selectedResultName).action;
-			return (pageResult.selectedResultName === "merge" && action === "mergeAndUpdate") ||
-				(pageResult.selectedResultName === "redirect" && action === "redirectAndUpdate");
-		});
-		const sourcePages = pageResults.map(pageResult =>
-			this.model.discussion.redirects.resolveOne(pageResult.pageName)
-		);
-		const targetPages = uniqueArray(pageResults.map(pageResult =>
-			mw.Title.newFromText(pageResult.getFormattedTarget({raw: true})).getPrefixedText()
-		));
-		return { targetPages, sourcePages };
-	}
-
-	/**
-	 * Get backlink pages only for AFDs (although this is checked in a different class). Normalize titles and follow continuation until all backlinks have been fetched.
+	 * @returns {Promise<String[]>} normalized titles of all articles and drafts that link to the nomination page
 	 */
 	getBacklinkPages() {
 		return this.api.queryWithContinue({
@@ -90,7 +98,7 @@ export default class RemoveMergeTemplates extends TaskItemController {
 			blnamespace: "0|118",
 			bllimit: "max"
 		}).then(
-			result => result.backlinks.map(page => mw.Title.newFromText(page.title).getPrefixedText()),
+			result => result.backlinks.map(page => this.normalizeTitle(page.title)),
 			(code, error) => {
 				this.model.addError(`${code || "unknown"} error: Could not read backlinks to the discussion`);
 				this.logError(code, error);
@@ -99,185 +107,70 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		);
 	}
 
-	makeEdits(result) {
-		if ( !result ) {
-			this.model.setTotalSteps(1);
-			this.model.trackStep("skipped");
-			return;
-		}
+	/**
+	 * Edit pages one at a time.
+	 * @param {Map<String, String[]>} sourcesByPage source pages to look for in merge templates, by page to edit
+	 */
+	editPages(sourcesByPage) {
 		if ( this.model.aborted ) return rejection("aborted");
-		const { pages, backlinkTitles, sourcePages, backlinkSourcePages } = result;
-		if ( !pages.length ) {
-			this.model.setTotalSteps(1);
-			this.model.trackStep("skipped");
+		if ( !sourcesByPage.size ) {
+			this.skipTask();
 			return;
 		}
-		this.model.setTotalSteps(pages.length);
-		const transform = page => {
-			if ( this.model.aborted ) return rejection("aborted");
-			if ( page.missing ) return rejection("skippedMissingPage");
-			const revision = page.revisions && page.revisions[0];
-			if ( !revision || !Number.isSafeInteger(revision.revid) || revision.revid <= 0 ) {
-				return rejection("missingBaseRevision");
-			}
-			if ( typeof page.content !== "string" ) return rejection("missingBaseContent");
-
-			const sourcesToCheck = backlinkTitles.has(page.title) ? backlinkSourcePages : sourcePages;
-			let text = page.content;
-			for (const sourcePage of sourcesToCheck) {
-				text = this.removeMergeTemplatesFromWikicode(
-					text,
-					sourcePage,
-					this.model.discussion.discussionPageName
-				);
-			}
-			if ( text === page.content ) return rejection("skippedNoneFound");
-			return {
-				text,
-				summary: this.model.getEditSummary({prefix: "Removing merge template(s) because"}),
-				baserevid: revision.revid,
-				nocreate: 1
-			};
-		};
+		this.model.setTotalSteps(sourcesByPage.size);
 		let edits = $.Deferred().resolve().promise();
-		for (const pageName of pages) {
-			edits = edits.then(() => {
-				if ( this.model.aborted ) return rejection("aborted");
-				// Don't batch fetch wikitext here. Fetch wikitext individually for each page in the loop. While it is tempting to batch this for speed reasons, it caused RemoveMergeTemplates to undo some XFDcloser edits in previous steps, such as recreating deleted pages and undoing freshly placed redirects.
-				return this.api.editWithRetry(
-					pageName,
-					{rvprop: "ids|content|timestamp"},
-					transform,
-					() => this.model.trackStep(),
-					(code, error, title) => {
-						if ( code === "skippedNoneFound" || code === "skippedMissingPage" || code === "missingtitle" ) {
-							this.model.trackStep("skipped");
-						} else {
-							this.handlePageError(code, error, title);
-						}
-					}
-				).catch((errortype, code, error) => this.handleOverallError(errortype, code, error));
-			});
-		}
+		sourcesByPage.forEach((sourcePages, pageName) => {
+			edits = edits.then(() => this.editPage(pageName, sourcePages));
+		});
 		return edits;
 	}
 
 	/**
-	 * Look at every instance of {{Merge}}, {{merge from}}, {{Merge to}}, {{Article for deletion/dated}}, {{being merged to}}, {{being merged}}, {{being merged from}}, {{Merge portions from}}, or one of their aliases, and remove every one where the Source page or the NominationName appear {{inside it}}. Don't check the parameter names at all, just their values.
-	 *
-	 * When removing {{Article for deletion/dated}} or one of its aliases, also remove the <!-- hidden comments --> around it.
+	 * Don't batch these edits, even though it would be faster. Each page's wikitext must be fetched just before it's edited. Batching caused this task to undo XFDcloser edits from previous steps, such as recreating deleted pages and undoing freshly placed redirects.
 	 */
-	removeMergeTemplatesFromWikicode(oldWikicode, sourcePage, nominationName) {
-		let newWikicode = oldWikicode;
-		// {{Merge}}, {{merge from}}, {{Merge to}}, {{Article for deletion/dated}}, {{being merged to}}, {{being merged}}, {{being merged from}}, {{Merge portions from}}
-		const mergeTemplates = [
-			"Merge", /* aliases: */ "Mergedisputed", "Mergewith", "MergeDisputed", "MergeVfD", "Merge-disputed", "Merge disputed", "Merge-multiple", "Mergesplit", "MergeSplit", "Mergemulti", "Mergetomultiple-with", "Multimerge", "Proposed merge", "Merge with",
+	editPage(pageName, sourcePages) {
+		if ( this.model.aborted ) return rejection("aborted");
+		return this.api.editWithRetry(
+			pageName,
+			{rvprop: "ids|content|timestamp"},
+			page => this.transform(page, sourcePages),
+			() => this.model.trackStep(),
+			(code, error, title) => this.handlePageError(code, error, title)
+		).catch((errortype, code, error) => this.handleOverallError(errortype, code, error));
+	}
 
-			"Merge from", /* aliases: */ "Merge-from", "Include", "Mergefrom-multiple", "Multiplemergefrom", "Mergefrommulti", "Mergefrommultiple", "Multimergefrom", "Mergefrom-category", "MergeFrom", "Mergefrom", "Merge from draft", "Merge from AfD",
+	/**
+	 * @param {Object} page simplified API page object
+	 * @param {String[]} sourcePages
+	 * @returns {Object|Promise} edit parameters, or promise rejected with an error code
+	 */
+	transform(page, sourcePages) {
+		if ( this.model.aborted ) return rejection("aborted");
+		if ( page.missing ) return rejection("skippedMissingPage");
+		const baseRevisionId = page.revisions?.[0]?.revid;
+		if ( !Number.isSafeInteger(baseRevisionId) || baseRevisionId <= 0 ) return rejection("missingBaseRevision");
+		if ( typeof page.content !== "string" ) return rejection("missingBaseContent");
 
-			"Merge to", /* aliases: */ "Merge-to", "Mergeinto", "MergePartial", "MergetoCat", "Mergelist", "Mergeto-disputed", "Mergeto-multiple", "Multiplemergeinto", "Multiplemergeto", "Multiple-merge-to", "Merge into", "MergeTo", "Mergeto", "Merge to article", "Merge2", "Merge-into",
-
-			"Being merged to", /* aliases: */ "Merging to", "Being Merge to", "Being merge to", "Merging into", "Merginginto", "Mergingto", "Merging-to",
-
-			"Being merged", /* aliases: */ "Merging", "Mergingsectionto",
-
-			"Being merged from", /* aliases: */ "Merging from", "Mergingfrom", "Being Merge from", "Being merge from", "Merging-from",
-
-			"Merge portions from", /* aliases: */ "Move section portions from", "Move portions from", "Merge section portions from",
-		];
-		const afdTemplates = [
-			"Article for deletion/dated", /* aliases: */ "AfDM", "Afd/dated", "AfD/dated", "Afdm",
-		];
-		const allTemplates = mergeTemplates.concat(afdTemplates);
-		const normalizedSourcePage = this.spacesToUnderscores(sourcePage);
-		const normalizedNominationName = this.spacesToUnderscores(nominationName);
-		
-		// Process AFD templates first, since they have special comments around them that need to be removed as well
-		// The AfD message may be wrapped in <noinclude></noinclude>. Remove those tags too, but only as a pair.
-		const afdPattern = afdTemplates.map(t => t.replace(/ /g, "[_ ]")).join("|");
-		const comment = "(?:(?!-->).)*-->";
-		const afdMessage = `<!-- Please do not remove or change this AfD message until the discussion has been closed\\. -->\\s*{{(?:${afdPattern})(?:\\|[^}]*)?}}\\s*<!-- Once discussion is closed${comment}\\s*<!-- End of AfD message${comment}`;
-		newWikicode = newWikicode.replace(
-			new RegExp(`(?:<noinclude>${afdMessage}</noinclude>|${afdMessage})\\n`, "gis"),
-			(match) => {
-				if (this.spacesToUnderscores(match).includes(normalizedSourcePage) || this.spacesToUnderscores(match).includes(normalizedNominationName)) {
-					return "";
-				}
-				return match;
-			}
+		const text = sourcePages.reduce(
+			(wikicode, sourcePage) => stripMergeTemplates(wikicode, sourcePage, this.model.discussion.discussionPageName),
+			page.content
 		);
-
-		// Process all other templates
-		const templatePatterns = allTemplates.map(t => t.replace(/ /g, "[_ ]")).join("|");
-		const templateOpenRegex = new RegExp(`^{{(${templatePatterns})(?:\\s|\\|)?`, "i");
-		let changed = true;
-		while (changed) {
-			changed = false;
-			for (let i = 0; i < newWikicode.length - 1; i++) {
-				if (newWikicode[i] === "{" && newWikicode[i + 1] === "{") {
-					const fullTemplate = this.extractTemplateContent(newWikicode, i);
-					
-					if (fullTemplate && templateOpenRegex.test(fullTemplate)) {
-						// Check if this template should be removed
-						if (this.spacesToUnderscores(fullTemplate).includes(normalizedSourcePage) || this.spacesToUnderscores(fullTemplate).includes(normalizedNominationName)) {
-							const templateEnd = i + fullTemplate.length;
-							
-							// Check for preceding or trailing newline to also remove
-							let removeStart = i;
-							let removeEnd = templateEnd;
-							if (i > 0 && newWikicode[i - 1] === "\n") {
-								removeStart = i - 1;
-							} else if (i === 0 && templateEnd < newWikicode.length && newWikicode[templateEnd] === "\n") {
-								removeEnd = templateEnd + 1;
-							}
-							
-							// Get characters around the removal point
-							const charBefore = removeStart > 0 ? newWikicode[removeStart - 1] : "";
-							const charAfter = removeEnd < newWikicode.length ? newWikicode[removeEnd] : "";
-							
-							// Remove the template
-							newWikicode = newWikicode.slice(0, removeStart) + newWikicode.slice(removeEnd);
-							
-							// Add newline if needed to separate non-newline content
-							if (charBefore && charAfter && charBefore !== "\n" && charAfter !== "\n") {
-								newWikicode = newWikicode.slice(0, removeStart) + "\n" + newWikicode.slice(removeStart);
-							}
-							
-							changed = true;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		return newWikicode;
+		if ( text === page.content ) return rejection("skippedNoneFound");
+		return {
+			text,
+			summary: this.model.getEditSummary({prefix: "Removing merge template(s) because"}),
+			baserevid: baseRevisionId,
+			nocreate: 1
+		};
 	}
 
-	
-	spacesToUnderscores(str) {
-		return str.replace(/ /g, "_").toLowerCase();
-	}
-
-	/** Function to extract template content between {{ and }} */
-	extractTemplateContent(wikicode, startIndex) {
-		let braceCount = 0;
-		let i = startIndex;
-		while (i < wikicode.length) {
-			if (wikicode[i] === "{" && i + 1 < wikicode.length && wikicode[i + 1] === "{") {
-				braceCount++;
-				i += 2;
-			} else if (wikicode[i] === "}" && i + 1 < wikicode.length && wikicode[i + 1] === "}") {
-				braceCount--;
-				i += 2;
-				if (braceCount === 0) {
-					return wikicode.slice(startIndex, i);
-				}
-			} else {
-				i++;
-			}
+	handlePageError(code, error, title) {
+		const isNothingToDo = ["skippedNoneFound", "skippedMissingPage", "missingtitle"].includes(code);
+		if ( isNothingToDo ) {
+			this.model.trackStep("skipped");
+			return;
 		}
-		return null;
+		super.handlePageError(code, error, title);
 	}
 }
 // </nowiki>

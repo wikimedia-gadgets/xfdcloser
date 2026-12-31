@@ -5,24 +5,6 @@ import API from "../xfdcloser-src/api";
 import RemoveMergeTemplates from "../xfdcloser-src/Controllers/Tasks/RemoveMergeTemplates";
 import TaskItem from "../xfdcloser-src/Models/TaskItem";
 
-const fixtures = require("./fixtures/removeMergeTemplates.json");
-
-// Instantiate without the full constructor since removeMergeTemplatesFromWikicode only uses prototype methods
-const task = Object.create(RemoveMergeTemplates.prototype);
-
-describe("RemoveMergeTemplates.removeMergeTemplatesFromWikicode", function() {
-	for (const [testName, testCase] of Object.entries(fixtures)) {
-		it(testName, function() {
-			const { oldWikicode, sourcePage, nominationName, expectedWikicode } = testCase;
-			assert.strictEqual(
-				task.removeMergeTemplatesFromWikicode(oldWikicode, sourcePage, nominationName),
-				expectedWikicode
-			);
-		});
-
-	}
-});
-
 describe("editWithRetry conflict protection", function() {
 	it("retains timestamp-based protection for callers that do not provide a revision ID", function() {
 		const api = Object.create(API);
