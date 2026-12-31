@@ -180,7 +180,7 @@ Lorem impsum`
 		task.api = {
 			editWithRetry(titles, getParams, transform, onSuccess) {
 				titles.forEach(title => {
-					edits.push({title, params: transform({title, content: "Existing content"})});
+					edits.push({title, params: transform({title, content: "Existing content", revisions: [{revid: 10}]})});
 					onSuccess();
 				});
 				return $.Deferred().resolve();
@@ -264,25 +264,44 @@ Lorem impsum`
 			edits = {};
 			task.api = {
 				editWithRetry(titles, getParams, transform, onSuccess) {
-					titles.forEach(title => {
-						const params = transform({title, content: `${nominationTemplate}Lorem ipsum`});
-						edits[title] = [...(edits[title] || []), params];
-						onSuccess();
-					});
-					return $.Deferred().resolve();
+					return $.when(...titles.map(title =>
+						$.when(transform({title, content: `${nominationTemplate}Lorem ipsum`, revisions: [{revid: 10}]})).then(params => {
+							edits[title] = [...(edits[title] || []), params];
+							onSuccess();
+						})
+					));
 				}
 			};
 		});
 
-		it("only removes the nomination template if nothing else is merged into it", function() {
+		it("adds merge templates if nothing else is merged into it", function() {
 			discussion.pages = [mw.Title.newFromText("Foo")];
 			model.pageNames = ["Foo"];
-			result.singleModeResult.setTargetPageName("foo#Section");
+			result.singleModeResult.setTargetPageName("Foo");
 			return task.doTask().then(() => {
 				assert.deepStrictEqual(edits, {
-					"Foo": [{ text: "Lorem ipsum", summary }]
+					"Foo": [
+						{
+							prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+							summary
+						},
+						{ text: `{{Afd-merge to|Foo|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem ipsum`, summary, baserevid: 10 }
+					]
 				});
 			});
+		});
+		it("adds merge templates to each page if several pages are each merged into themselves", function() {
+			result.setMultimode(true);
+			result.setResultSummary("merge");
+			const [foo, bar] = result.multimodeResults.getItems();
+			foo.setSelectedResultName("merge");
+			foo.setTargetPageName("Foo");
+			bar.setSelectedResultName("merge");
+			bar.setTargetPageName("Bar");
+			assert.deepStrictEqual(
+				task.getMergers().map(({from, target}) => ({from, target})),
+				[{ from: ["Foo"], target: "Foo" }, { from: ["Bar"], target: "Bar" }]
+			);
 		});
 		it("doesn't list the target as one of its own sources if another page is merged into it", function() {
 			result.singleModeResult.setTargetPageName("Bar");
@@ -293,9 +312,9 @@ Lorem impsum`
 							prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
 							summary
 						},
-						{ text: "Lorem ipsum", summary }
+						{ text: "Lorem ipsum", summary, baserevid: 10 }
 					],
-					"Foo": [{ text: `{{Afd-merge to|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem ipsum`, summary }]
+					"Foo": [{ text: `{{Afd-merge to|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem ipsum`, summary, baserevid: 10 }]
 				});
 			});
 		});
