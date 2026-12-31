@@ -10,6 +10,35 @@ export default class CloseDiscussion extends TaskItemController {
 	}
 
 	/**
+	 * Remove bold and italic markup, keeping any apostrophes that MediaWiki would display. For example, "L'''Arc''" is displayed as "L'Arc".
+	 *
+	 * @param {String} wikitext single line of wikitext
+	 * @returns {String} wikitext without bold and italic markup
+	 */
+	static removeBoldAndItalics = function(wikitext) {
+		const italics = "''", bold = "'''", boldItalics = "'''''";
+		// In longer runs of apostrophes, such as 4 or 6, the extra ones at the start are plain text
+		const parts = wikitext.split(/('{5}|'{3}|'{2})(?!')/);
+		const isMarkup = part => [italics, bold, boldItalics].includes(part);
+		const hasUnclosedBold = parts.filter(part => part === bold || part === boldItalics).length % 2 === 1;
+		const hasUnclosedItalics = parts.filter(part => part === italics || part === boldItalics).length % 2 === 1;
+
+		// If both are unclosed, MediaWiki treats one bold as an apostrophe followed by italics
+		if ( hasUnclosedBold && hasUnclosedItalics ) {
+			const isBoldAfter = precedingTextPattern => (part, index) => part === bold && precedingTextPattern.test(parts[index - 1]);
+			const singleLetterWord = / [^ ]$/, anyWord = /[^ ]$/, anything = /^/;
+			const apostropheIndex = [singleLetterWord, anyWord, anything]
+				.map(pattern => parts.findIndex(isBoldAfter(pattern)))
+				.find(index => index !== -1);
+			if ( apostropheIndex !== undefined ) {
+				parts[apostropheIndex] = "'";
+			}
+		}
+
+		return parts.filter(part => !isMarkup(part)).join("");
+	};
+
+	/**
 	 * Convert wikitext of a heading to equivilent plain text displayed when
 	 * parsed. While not 100% accurate, this is much faster than parsing via
 	 * the API, and it works for the vast majority of cases: mostly plain
@@ -20,12 +49,11 @@ export default class CloseDiscussion extends TaskItemController {
 	 * @returns {String} plain text
 	 */
 	static sectionHeadingText = function(wikitext) {
-		return decodeHtml(wikitext // decode entities, e.g "&amp;" to "&"
+		return decodeHtml(CloseDiscussion.removeBoldAndItalics(wikitext) // decode entities, e.g "&amp;" to "&"
 			.replace(/(?:^\s*=*\s*|\s*=*\s*$)/g, "") // remove heading markup
 			.replace(/\[\[:?(?:[^\]]+\|)?([^\]]+)\]\]/g, "$1") // replace link markup with link text
 			.replace(/{{\s*[Tt]l[a-z]?\s*\|\s*([^}]+)}}/g, "{{$1}}") // replace tl templates
-			.replace(/s*}}/, "}}") // remove any extra spaces after replacing tl templates
-			.replace(/\s{2,}/g, " ") // collapse multiple spaces into a single space
+			.replace(/\s*}}/g, "}}") // remove any extra spaces after replacing tl templates
 			.trim()
 		);
 	};
@@ -51,10 +79,11 @@ export default class CloseDiscussion extends TaskItemController {
 			return rejection("abort");
 		}
 
+		// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 		const xfd_close_top = this.model.venue.wikitext.closeTop
-			.replace(/__RESULT__/, this.model.result.getResultText() || "&thinsp;")
-			.replace(/__TO_TARGET__/, this.model.result.getFormattedTarget({prepend: " to "}))
-			.replace(/__RATIONALE__/, this.model.result.getFormattedRationale("punctuated") || ".")
+			.replace(/__RESULT__/, () => this.model.result.getResultText() || "&thinsp;")
+			.replace(/__TO_TARGET__/, () => this.model.result.getFormattedTarget({prepend: " to "}))
+			.replace(/__RATIONALE__/, () => this.model.result.getFormattedRationale("punctuated") || ".")
 			.replace(/__SIG__/, config.user.sig);
 		const section_content = page.content
 			.slice(page.content.indexOf("\n") + 1)
@@ -69,7 +98,7 @@ export default class CloseDiscussion extends TaskItemController {
 		return {
 			section: this.model.discussion.sectionNumber,
 			text: updated_section,
-			summary: `/* ${this.model.discussion.sectionHeader} */ Closed as ${this.model.result.getResultText()} ${config.script.advert}`
+			summary: `/* ${this.model.discussion.sectionHeader} */ Closed as ${this.model.result.getResultText()}`
 		};
 	}
 

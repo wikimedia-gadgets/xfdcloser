@@ -39,6 +39,7 @@ class API extends mw.Api {
 					const baseQuery = {
 						action: "edit",
 						title: page.title,
+						tags: config.editTag,
 						watchlist,
 						// Protect against errors and conflicts
 						assert: "user",
@@ -46,6 +47,10 @@ class API extends mw.Api {
 						starttimestamp: starttime
 					};
 					const query = { ...baseQuery, ...editParams };
+					if ( editParams.baserevid !== undefined ) {
+						// A basetimestamp would cause MediaWiki to ignore conflicts with our own edits.
+						delete query.basetimestamp;
+					}
 					const doEdit = isRetry => {
 						return this.postWithToken("csrf", query).then(
 							data => {
@@ -148,7 +153,7 @@ class API extends mw.Api {
 	 */
 	deleteWithRetry(pages, options, onEachSuccess, onEachFail) {
 		const deletePage = (titleOrId, isRetry) => {
-			const baseQuery = {action: "delete"};
+			const baseQuery = {action: "delete", tags: config.editTag};
 			if (typeof titleOrId === "number") {
 				baseQuery.pageid = titleOrId;
 			} else {

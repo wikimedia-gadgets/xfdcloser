@@ -5,11 +5,13 @@
  * ----------------------------------------------------------------------------
  *    Set up:
  * ----------------------------------------------------------------------------
+ * For Gadget Deploy, set API_URL and ACCESS_TOKEN instead of using a file.
+ * For local bot-password deployment:
  * 1) Use [[Special:BotPasswords]] to get credentials. Make sure you enable
  *    sufficient permissions.
  * 2) Create a JSON file to store the username and password. This should be
  *    a plain JSON object with keys "username" and "password", see README
- *    file for an example. Save it here in the "bin" directory with file
+ *    file for an example. Save it here in the "scripts" directory with file
  *    name "credentials.json".
  *    IMPORTANT: Never commit this file to the repository!
  * 
@@ -27,17 +29,34 @@
  * Ensure the pre-deployment steps above are completed, unless you are only
  * deploying to the testwiki (test.wikipedia.org). Then, run this script:
  * In the terminal, enter
- *     node bin/deploy.js
+ *     node scripts/deploy.js
  * and supply the requested details.
  * Notes:
  * - The default summary if not specified is "Updated from repository"
  * - Changes to gadget definitions need to be done manually
  */
 const fs = require("fs");
-const {mwn} = require("mwn");
+const path = require("path");
+const {Mwn} = require("mwn");
 const {execSync} = require("child_process");
 const prompt = require("prompt-sync")({sigint: true});
-const {username, password} = require("./credentials.json");
+const credentials = (() => {
+	let creds = {};
+	const filePath = path.join(__dirname, "credentials.json");
+	if (fs.existsSync(filePath)) {
+		try {
+			creds = JSON.parse(fs.readFileSync(filePath, "utf8"));
+		} catch (e) {
+			console.error("Failed to parse scripts/credentials.json:", e);
+			process.exit(1);
+		}
+	}
+	if (process.env.API_URL) creds.site = process.env.API_URL;
+	if (process.env.ACCESS_TOKEN) creds.accessToken = process.env.ACCESS_TOKEN;
+	if (process.env.USERNAME) creds.username = process.env.USERNAME;
+	if (process.env.PASSWORD) creds.password = process.env.PASSWORD;
+	return creds;
+})();
 
 function logError(error) {
 	error = error || {};
@@ -47,30 +66,45 @@ function logError(error) {
 	);
 }
 
-// Check for --quick parameter. Quick mode deploys to both enwiki and enwiki-beta, without prompting for any info
+// Check for --quick parameter. Quick mode deploys to both enwiki and enwiki-beta, without prompting for any info. Also used in gadget-deploy.
 const quick = process.argv.includes("--quick");
 const config = [];
 
 if (quick) {
-	config.push({
-		wiki: "en",
-		beta: "y",
-		userComment: "",
-		consoleMessage: "QUICK MODE: Using defaults (en, beta, blank edit summary, auto-continue)"
-	});
-	config.push({
-		wiki: "en",
-		beta: "n",
-		userComment: "",
-		consoleMessage: "QUICK MODE: Using defaults (en, main, blank edit summary, auto-continue)"
-	});
+	if (credentials.site) {
+		config.push({
+			apiUrl: credentials.site,
+			beta: "y",
+			userComment: "",
+			consoleMessage: "QUICK MODE: Using defaults (configured site, beta, blank edit summary, auto-continue)"
+		});
+		config.push({
+			apiUrl: credentials.site,
+			beta: "n",
+			userComment: "",
+			consoleMessage: "QUICK MODE: Using defaults (configured site, main, blank edit summary, auto-continue)"
+		});
+	} else {
+		config.push({
+			apiUrl: "https://en.wikipedia.org/w/api.php",
+			beta: "y",
+			userComment: "",
+			consoleMessage: "QUICK MODE: Using defaults (en, beta, blank edit summary, auto-continue)"
+		});
+		config.push({
+			apiUrl: "https://en.wikipedia.org/w/api.php",
+			beta: "n",
+			userComment: "",
+			consoleMessage: "QUICK MODE: Using defaults (en, main, blank edit summary, auto-continue)"
+		});
+	}
 } else {
 	// Prompt user for info
-	wiki = prompt("> Wikipedia subdomain: ");
-	beta = prompt("> Beta deployment [Y/n]: ");
-	userComment = prompt("> Edit summary message (optional): ");
+	const wiki = prompt("> Wikipedia subdomain: ");
+	const beta = prompt("> Beta deployment [Y/n]: ");
+	const userComment = prompt("> Edit summary message (optional): ");
 	config.push({
-		wiki: wiki,
+		apiUrl: `https://${wiki}.wikipedia.org/w/api.php`,
 		beta: beta,
 		userComment: userComment,
 		consoleMessage: null
@@ -80,7 +114,7 @@ if (quick) {
 
 async function deploy(config) {
 	for (let i = 0; i < config.length; i++) {
-		const wiki = config[i].wiki;
+		const apiUrl = config[i].apiUrl;
 		const beta = config[i].beta;
 		const userComment = config[i].userComment;
 		const consoleMessage = config[i].consoleMessage;
@@ -101,15 +135,18 @@ async function deploy(config) {
 			{file: "styles-gadget.css", target: `MediaWiki:Gadget-XFDcloser-core${isBeta ? "-beta" : ""}.css`}
 		];
 
-		const api = new mwn({
-			apiUrl: `https://${wiki}.wikipedia.org/w/api.php`,
-			username: username,
-			password: password
+		const api = await Mwn.init({
+			apiUrl: apiUrl,
+			username: credentials.username,
+			password: credentials.password,
+			OAuth2AccessToken: credentials.accessToken
 		});
 
-		console.log(`... logging in as ${username}  ...`);
+		if (credentials.username) {
+			console.log(`... logging in as ${credentials.username}  ...`);
+		}
+
 		try {
-			await api.loginGetToken();
 			if (!quick) {
 				prompt("> Press [Enter] to start deploying or [ctrl + C] to cancel");
 			}
@@ -121,9 +158,9 @@ async function deploy(config) {
 					const status = response && response.nochange
 						? "━ No change saving"
 						: "✔ Successfully saved";
-					console.log(`${status} ${deployment.file} to ${wiki}:${deployment.target}`);
+					console.log(`${status} ${deployment.file} to ${deployment.target}`);
 				} catch (error) {
-					console.log(`✘ Failed to save ${deployment.file} to ${wiki}:${deployment.target}`);
+					console.log(`✘ Failed to save ${deployment.file} to ${deployment.target}`);
 					logError(error);
 				}
 			}
