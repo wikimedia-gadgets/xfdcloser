@@ -204,6 +204,9 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 	}
 	
 	// List items removals:
+	// Items with child items are skipped, because removing them would move the children to the previous item. They get marked for manual review below instead.
+	var list_marker = "(\\*+)";
+	var no_child_items = "(?!\\1[*#:])";
 	if ( ns === 10 ) {
 		//Within navbox templates, remove links entirely, including the preceding *'s and the following newline
 		var navbox_regex = new RegExp("\\{\\{[Nn]avbox(?: with collapsible groups| with columns)?\\s*\\|" +
@@ -213,8 +216,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 				"\\}\\})(?:.|\\n)*?)*?" +
 			"\\}\\})(?:.|\\n)*?)*" +
 		"\\}\\}", "g");
-		var navbox_simple_regex = new RegExp( "\\*+\\s*" + simple_regex_str + "[\\r\\t\\f\\v ]*\\n", "g" );
-		var navbox_named_regex = new RegExp( "\\*+\\s*" + named_regex_str + "[\\r\\t\\f\\v ]*\\n", "g" );
+		var navbox_simple_regex = new RegExp( list_marker + "\\s*" + simple_regex_str + "[\\r\\t\\f\\v ]*\\n" + no_child_items, "g" );
+		var navbox_named_regex = new RegExp( list_marker + "\\s*" + named_regex_str + "[\\r\\t\\f\\v ]*\\n" + no_child_items, "g" );
 		//Find navbox templates
 		var navboxes = wikitext.match(navbox_regex);
 		if ( navboxes ) {
@@ -228,15 +231,15 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 	} else if ( isDab ) {
 		// For disambiguation pages, entirely remove list items containing a backlink, including the
 		// preceding *'s and the following newline (but skiping list items with multiple links)
-		var dab_simple_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
-		var dab_named_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );	
+		var dab_simple_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
+		var dab_named_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );	
 		wikitext = wikitext.replace(dab_simple_regex, "").replace(dab_named_regex, "");
 	} else {
 		// For See also sections, entirely remove list items containing a backlink, including the
 		// preceding *'s and the following newline (but skiping list items with multiple links)
 		var seealso_regex = /==+\s*[Ss]ee [Aa]lso\s*==+\n+(?:^.*\n*)*?(?:(?===+)|$)/gm;
-		var seealso_simple_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
-		var seealso_named_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
+		var seealso_simple_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
+		var seealso_named_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
 		var seealso = wikitext.match(seealso_regex);
 		if ( seealso ) {
 			// remove regex matches from wikitext

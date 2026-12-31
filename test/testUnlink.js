@@ -172,4 +172,22 @@ describe("unlink function", function() {
 		const portals = "{{Portal|Foo|A$$AP}}";
 		assert.strictEqual(unlink(portals, ["Portal:Foo"], 0), "{{Portal|A$$AP}}");
 	});
+	describe("list items with child items", function() {
+		const list = "* [[Partner dance|Partner]]\n** [[Slow dance|Slow]]\n* [[Group dance|Group]]\n** [[Line dance|Line]]\n** [[Round dance|Round]]\n";
+		const navbox = `{{Navbox\n|list1=\n${list}}}`;
+		const seeAlso = `==See also==\n${list}\n==References==`;
+		const dab = `${list}{{Surname}}`;
+		const itemMarkedForReview = "{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}";
+
+		[["navbox", navbox, 10], ["See also section", seeAlso, 0], ["disambiguation page", dab, 0]].forEach(([name, wikitext, namespace]) => {
+			it(`marks a parent item for review instead of removing it (${name})`, function() {
+				const expected = wikitext.replace("* [[Group dance|Group]]", itemMarkedForReview);
+				assert.strictEqual(unlink(wikitext, ["Group dance"], namespace), expected);
+			});
+			it(`still removes child items (${name})`, function() {
+				assert.strictEqual(unlink(wikitext, ["Line dance"], namespace), wikitext.replace("** [[Line dance|Line]]\n", ""), "followed by a sibling");
+				assert.strictEqual(unlink(wikitext, ["Slow dance"], namespace), wikitext.replace("** [[Slow dance|Slow]]\n", ""), "followed by a parent");
+			});
+		});
+	});
 });
