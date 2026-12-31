@@ -45,6 +45,7 @@ export default class SingleResultWidgetController {
 		this.widget.optionsMultiselect
 			.toggle(this.model.showResultOptions);
 		this.widget.targetInput
+			.setLabel(`${this.model.targetPreposition}:`)
 			.setValue(this.model.targetPageName)
 			.toggle(this.model.showTarget)
 			.setValidityFlag(this.model.targetIsValid);

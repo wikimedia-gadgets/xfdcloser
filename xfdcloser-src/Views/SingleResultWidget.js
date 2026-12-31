@@ -48,9 +48,8 @@ function SingleResultWidget(model, config) {
 		"padding":"4px 0"
 	});
 	this.targetInput = new OO.ui.TextInputWidget( {
-		label: "to:",
 		labelPosition: "before",
-		classes: ["padLeft2em"],
+		classes: ["padLeft3em"],
 		validate: function(val) {
 			return mw.Title.newFromText(val) !== null;
 		}

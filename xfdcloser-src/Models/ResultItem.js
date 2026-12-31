@@ -133,6 +133,13 @@ class ResultItem {
 	}
 
 	/**
+	 * @returns {String} word to use between the result and its target, e.g. "redirect to", "merge into"
+	 */
+	get targetPreposition() {
+		return this.selectedResultName === "merge" ? "into" : "to";
+	}
+
+	/**
 	 * Target page formatted as a wikilink (default), or for "raw" format just
 	 * the page name and fragment (transformed by mw.Title's text function).
 	 * Text can be prepended, e.g. "to ". In all cases, returns an empty string
