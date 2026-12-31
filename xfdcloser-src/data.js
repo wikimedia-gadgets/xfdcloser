@@ -68,33 +68,6 @@ const resultsData = [
 		venues: ["afd"],
 		actions: ["mergeAndUpdate", "noActions"]
 	},
-	// Merge (MFD)
-	{
-		name: "merge",
-		label: "Merge",
-		title: "Close discussion as \"merge\"",
-		requireTarget: true,
-		venues: ["mfd"],
-		actions: ["mergeAndUpdate", "noActions"]
-	},
-	// Merge (CFD)
-	{
-		name: "merge",
-		label: "Merge",
-		title: "Close discussion as \"merge\"",
-		requireTarget: true,
-		venues: ["cfd"],
-		actions: ["noActions"]
-	},
-	// Merge (TFD)
-	{
-		name: "merge",
-		label: "Merge",
-		title: "Close discussion as \"merge\"",
-		requireTarget: true,
-		venues: ["tfd"],
-		actions: ["holdingCellMerge", "noActions"]
-	},
 
 	// Redirect (sysop, AFD/MFD)
 	{
@@ -201,6 +174,34 @@ const resultsData = [
 		title: "Close discussion as \"disambiguate\"",
 		venues: ["rfd"],
 		actions: ["disambiguateAndUpdate", "noActions"]
+	},
+
+	// Merge (MFD)
+	{
+		name: "merge",
+		label: "Merge",
+		title: "Close discussion as \"merge\"",
+		requireTarget: true,
+		venues: ["mfd"],
+		actions: ["mergeAndUpdate", "noActions"]
+	},
+	// Merge (CFD)
+	{
+		name: "merge",
+		label: "Merge",
+		title: "Close discussion as \"merge\"",
+		requireTarget: true,
+		venues: ["cfd"],
+		actions: ["noActions"]
+	},
+	// Merge (TFD)
+	{
+		name: "merge",
+		label: "Merge",
+		title: "Close discussion as \"merge\"",
+		requireTarget: true,
+		venues: ["tfd"],
+		actions: ["holdingCellMerge", "noActions"]
 	},
 
 	// No consensus
