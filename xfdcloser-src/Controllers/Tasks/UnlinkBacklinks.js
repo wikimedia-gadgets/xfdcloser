@@ -165,6 +165,20 @@ export default class  UnlinkBacklinks extends TaskItemController {
 	}
 
 	/**
+	 * Get the child items (at any depth) of a list item
+	 * @param {String} listItem Wikitext of the parent item, e.g. "* Foo"
+	 * @param {String} followingWikitext Wikitext after the parent item's line
+	 * @returns {String} Lines of the child items, without {{subst:void}} markers, or an empty string if there aren't any
+	 */
+	static getChildItems(listItem, followingWikitext) {
+		const parentMarker = /^\*+/.exec(listItem)[0];
+		const isChildItem = line => line.startsWith(parentMarker) && /^[*#:]/.test(line.slice(parentMarker.length));
+		const lines = followingWikitext.split("\n").map(line => line.replace("{{subst:void}}", ""));
+		const firstOtherLine = lines.findIndex(line => !isChildItem(line));
+		return lines.slice(0, firstOtherLine === -1 ? lines.length : firstOtherLine).join("\n");
+	}
+
+	/**
 	 * Updates wikitext, removing/unlinking list items lines marked with {{subst:void}} after prompting user
 	 * @param {String} pageTitle
 	 * @param {String} wikitext
@@ -191,11 +205,16 @@ export default class  UnlinkBacklinks extends TaskItemController {
 				.replace(/\[\[([^|\]]*?)\|([^\]]*?)\]\]/, "$2")
 				.replace(/\[\[([^|\]]*?)\]\]/, "$1");
 
+		const listItem = linesToReview[1];
+		const followingWikitext = wikitext.slice(linesToReview.index + linesToReview[0].length + 1);
+		const childItems = UnlinkBacklinks.getChildItems(listItem, followingWikitext);
+		const childItemsWarning = childItems && "<p><strong>This item has sub-items.</strong> If you remove it, they will move under the previous item.</p>";
+
 		// Prompt user
 		const message = `<p>A backlink has been removed from the following list item:</p>
 <strong>List:</strong> [[${heading ? pageTitle + "#" + heading : pageTitle}]]
-<pre>${linesToReview[1]}</pre>
-<p>Please check if the item matches the list's [[WP:LISTCRITERIA|selection criteria]] before deciding to keep or remove the item from the list.</p>`;
+<pre>${listItem}${childItems && "\n" + childItems}</pre>
+<p>Please check if the item matches the list's [[WP:LISTCRITERIA|selection criteria]] before deciding to keep or remove the item from the list.</p>${childItemsWarning}`;
 		return this.queueMultiButtonConfirm({
 			title: "Review unlinked list item",
 			message: message,
