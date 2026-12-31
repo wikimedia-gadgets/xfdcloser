@@ -131,6 +131,10 @@ export default class Redirect extends TaskItemController {
 	}
 
 	doTask() {
+		if ( this.redirections.length === 0 ) {
+			this.model.addWarning("None needed: already redirected to the target");
+			return rejection();
+		}
 		this.model.setTotalSteps(this.redirections.length);
 		this.model.setDoing();
 		return $.when.apply(null,
