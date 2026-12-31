@@ -156,6 +156,23 @@ Fails [[WP:GNG]] and [[WP:NMUSIC]] [[User:Example|Example]] ([[User talk:Example
 		const closeTop = task.transform(page).text.split("\n===")[0];
 		assert.strictEqual(closeTop, `{{subst:Afd top|'''redirect'''}} to [[A$$AP]]. ${rationale} ${config.user.sig}`);
 	});
+	[
+		["merge", "/* Foobar */ Closed as merge into [[Target]]"],
+		["redirect", "/* Foobar */ Closed as redirect to [[Target]]"],
+		["keep", "/* Foobar */ Closed as keep"]
+	].forEach(([resultName, expected]) => {
+		it(`makes the edit summary for ${resultName}`, function() {
+			result.singleModeResult.setSelectedResultName(resultName);
+			result.singleModeResult.setTargetPageName("Target");
+			const page = {
+				revisions: [{
+					timestamp: "2020-02-20T03:24:00"
+				}],
+				content: "===[[:Foobar]]===\ncontent"
+			};
+			assert.strictEqual(task.transform(page).summary, expected);
+		});
+	});
 	it("Transforms a discussion and removes closing template", function() {
 		const page = {
 			revisions: [{
