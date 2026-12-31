@@ -1,5 +1,4 @@
 import { $, mw, OO } from "../../globals";
-import appConfig from "../config";
 import PrefsPanel from "./PrefsPanel";
 import DraggableMixin from "../Mixins/DraggableMixin";
 import PrefsWindowModel from "../Models/PrefsWindowModel";
@@ -18,8 +17,7 @@ PrefsWindow.static.title = () => $("<span>").css({"font-weight":"normal"}).appen
 	$("<a>").css({"font-weight": "bold"}).attr({"href": mw.util.getUrl("WP:XFDC"), "target": "_blank"}).text("XFDcloser"),
 	" (",
 	$("<a>").attr({"href": mw.util.getUrl("WT:XFDC"), "target": "_blank"}).text("talk"),
-	") ",
-	$("<span>").css({"font-size":"90%"}).text("v"+appConfig.script.version)
+	")"
 );
 PrefsWindow.static.size = "large";
 PrefsWindow.static.actions = [
