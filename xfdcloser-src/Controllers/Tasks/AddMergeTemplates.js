@@ -40,27 +40,38 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 	}
 
 	/**
-	 * @returns {Merger[]}
+	 * @param {ResultItem} pageResult
+	 * @returns {Boolean} page is merged into itself, so it doesn't need merge templates
+	 */
+	isMergeIntoSelf(pageResult) {
+		const resolvedPageName = this.model.discussion.redirects.resolveOne(pageResult.pageName);
+		return pageResult.hasTargetPage(pageResult.pageName) || pageResult.hasTargetPage(resolvedPageName);
+	}
+
+	/**
+	 * @returns {Merger[]} mergers, excluding pages that are merged into themselves
 	 */
 	getMergers() {
+		const pageResults = this.model.getPageResults().filter(pageResult => !this.isMergeIntoSelf(pageResult));
 		const targets = uniqueArray(
-			this.model.getPageResults().map(pageResult => pageResult.getFormattedTarget({raw: true}))
+			pageResults.map(pageResult => pageResult.getFormattedTarget({raw: true}))
 		);
 		const curdate = dmyDateString(new Date());
 		return targets.map(target => {
-			const mergeFromPages = this.model.getPageResults()
+			const mergeFromPages = pageResults
 				.filter(pageResult => pageResult.getFormattedTarget({raw: true}) === target )
 				.map(pageResult => this.model.discussion.redirects.resolveOne(pageResult.pageName)
 				);
+			// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 			const mergeToTemplate = this.model.venue.wikitext.mergeTo
-				.replace(/__TARGET__/, target)
-				.replace(/__DEBATE__/, this.model.discussion.discussionSubpageName)
+				.replace(/__TARGET__/, () => target)
+				.replace(/__DEBATE__/, () => this.model.discussion.discussionSubpageName)
 				.replace(/__DATE__/, curdate)		
-				.replace(/__TARGETTALK__/, mw.Title.newFromText(target).getTalkPage().getPrefixedText());
+				.replace(/__TARGETTALK__/, () => mw.Title.newFromText(target).getTalkPage().getPrefixedText());
 			const mergeFromTemplates = mergeFromPages
 				.map( pageName => this.model.venue.wikitext.mergeFrom
-					.replace(/__NOMINATED__/, pageName)
-					.replace(/__DEBATE__/, this.model.discussion.discussionSubpageName)
+					.replace(/__NOMINATED__/, () => pageName)
+					.replace(/__DEBATE__/, () => this.model.discussion.discussionSubpageName)
 					.replace(/__DATE__/, curdate)
 				);
 			const isNominatedPage = this.model.discussion.pagesNames.includes(this.model.discussion.redirects.unresolveOne(target));
@@ -89,10 +100,45 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		};
 	}
 
+	/**
+	 * Add {{Being merged from}} template to the target article(s) of merge outcomes at AFD.
+	 */
+	transformTargetPage(page) {
+		if ( this.model.aborted ) return rejection("aborted");
+		if ( this.model.venue.type !== "afd" ) return rejection("unexpectedVenue");
+
+		const targetPageResults = this.model.getPageResults("merge").filter(
+			pageResult => pageResult.hasTargetPage(page.title) && !this.isMergeIntoSelf(pageResult)
+		);
+		if ( !targetPageResults.length ) {
+			return rejection("unexpectedTarget");
+		}
+
+		const mergeFromPages = targetPageResults
+			.map(pageResult => this.model.discussion.redirects.resolveOne(pageResult.pageName));
+		if ( !mergeFromPages.length ) {
+			return rejection("notMerge");
+		}
+
+		const beingMergedFromTemplates = mergeFromPages.map(pageName =>
+			`{{Being merged from|${pageName}|discussion=${this.model.discussion.discussionSubpageName}|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n`
+		).join("");
+		return {
+			prependtext: beingMergedFromTemplates,
+			summary: this.model.getEditSummary()
+		};
+	}
+
 	transformNominatedPage(page) {
 		if ( this.model.aborted ) return rejection("aborted");
 
 		const merger = this.getMergers().find(merger => merger.from.includes(page.title));
+		const isMergedIntoSelf = this.model.getPageResults().some(
+			pageResult => pageResult.hasTargetPage(page.title) && this.isMergeIntoSelf(pageResult)
+		);
+		if ( !merger && isMergedIntoSelf ) {
+			return RemoveNomTemplates.transform(this, page);
+		}
 		if ( !merger ) {
 			return rejection("unexpectedTitle");
 		}
@@ -101,15 +147,40 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 
 	doTask() {
 		const mergers = this.getMergers();
-		if ( mergers.length === 0 ) {
+		if ( this.model.getPageResults().length === 0 ) {
 			this.model.addWarning("None found");
 			return rejection();
 		}
 		// Filter out targets which are also nominated pages
 		const mergersToNotNominatedPages = mergers.filter(merger => !merger.isNominatedPage);
+		const afdMergePageResults = this.model.venue.type === "afd"
+			? this.model.getPageResults("merge").filter(pageResult => !this.isMergeIntoSelf(pageResult))
+			: [];
+		const beingMergedFromTargets = uniqueArray(
+			afdMergePageResults.map(pageResult =>
+				mw.Title.newFromText(pageResult.getFormattedTarget({raw: true})).getPrefixedText()
+			)
+		);
 
-		this.model.setTotalSteps(this.model.pageNames.length + mergersToNotNominatedPages.length);
+		this.model.setTotalSteps(
+			this.model.pageNames.length + mergersToNotNominatedPages.length + beingMergedFromTargets.length
+		);
 		this.model.setDoing();
+
+		const editTargetsPages = beingMergedFromTargets.length && this.api.editWithRetry(
+			beingMergedFromTargets,
+			null,
+			page => this.transformTargetPage(page),
+			() => this.model.trackStep(),
+			(code, error, title) => this.handlePageError(code, error, title)
+		).catch( (errortype, code, error) => {
+			if ( errortype === "read" ) {
+				this.model.addError(code, error,
+					`Could not read contents of merge target ${beingMergedFromTargets.length > 1 ? "pages" : "page"}`
+				);
+			}
+			// Other errors already handled above
+		} );
 
 		// Edit the talk pages of the merge targets which are not nominated pages
 		const editTargetsTalkPages = mergersToNotNominatedPages.length && this.api.editWithRetry(
@@ -144,7 +215,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 			// Other errors already handled above
 		} );
 
-		return $.when(editTargetsTalkPages, editNominatedPages);
+		return $.when(editTargetsPages, editTargetsTalkPages, editNominatedPages);
 	}
 }
 // </nowiki>

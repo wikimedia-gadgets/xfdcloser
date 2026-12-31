@@ -122,7 +122,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 					var updatedTemplateWikitext = template.wikitext.replace(/\|(.|\n)*/, "") +
 						paramsToKeep.map(function(p) { return p.wikitext; }).join("") +
 						"}}";
-					wikitext = wikitext.replace(template.wikitext, updatedTemplateWikitext);
+					// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
+					wikitext = wikitext.replace(template.wikitext, () => updatedTemplateWikitext);
 				} else {
 					// Remove template wikitext, including any preceding * or : characters:
 					// - if on it's own line, remove a linebreak
@@ -165,7 +166,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 			var hasSubsection = seeAlsoSection[1] && seeAlsoSection[3] && seeAlsoSection[3].length > seeAlsoSection[1].length;
 			var isEmpty = seeAlsoSection[2].trim() === "";
 			if ( isEmpty && !hasSubsection ) {
-				wikitext = wikitext.replace(seeAlsoSection[0], seeAlsoSection[3]);
+				var nextHeadingMarkup = seeAlsoSection[3] || ""; // empty if the section is at the end of the page
+				wikitext = wikitext.replace(seeAlsoSection[0], nextHeadingMarkup);
 			}
 		}
 	}
@@ -194,6 +196,16 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 	var simple_regex = new RegExp( simple_regex_str, "g" );
 	var named_regex = new RegExp( named_regex_str, "g" );
 	
+	// Remove whole regions from imagemaps, because every region needs a link. Without one, the entire image is replaced by an error message.
+	var imagemap_regex = /<imagemap\b[^>]*>[^]*?<\/imagemap>/gi;
+	var imagemap_region_regex = new RegExp(
+		"^[\\t ]*(?:[Pp]oly|[Rr]ect|[Cc]ircle|[Dd]efault)\\b.*(?:" + simple_regex_str + "|" + named_regex_str + ").*\\n",
+		"gm"
+	);
+	wikitext = wikitext.replace(imagemap_regex, function(imagemap) {
+		return imagemap.replace(imagemap_region_regex, "");
+	});
+
 	// Set index articles for names, which should be treated like disambiguation pages, will contain
 	// one of these templates
 	var name_set_index_regex = /\{\{\s*(?:[Gg]iven[ _]name|[Ss]urnames?|[Nn]ickname|[Ff]irst[ _]name|[Ff]orename|[Dd]isambigN(?:ame|m)?)\s*(?:\|.*?)*?\}\}/g;
@@ -202,6 +214,9 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 	}
 	
 	// List items removals:
+	// Items with child items are skipped, because removing them would move the children to the previous item. They get marked for manual review below instead.
+	var list_marker = "(\\*+)";
+	var no_child_items = "(?!\\1[*#:])";
 	if ( ns === 10 ) {
 		//Within navbox templates, remove links entirely, including the preceding *'s and the following newline
 		var navbox_regex = new RegExp("\\{\\{[Nn]avbox(?: with collapsible groups| with columns)?\\s*\\|" +
@@ -211,8 +226,8 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 				"\\}\\})(?:.|\\n)*?)*?" +
 			"\\}\\})(?:.|\\n)*?)*" +
 		"\\}\\}", "g");
-		var navbox_simple_regex = new RegExp( "\\*+\\s*" + simple_regex_str + "[\\r\\t\\f\\v ]*\\n", "g" );
-		var navbox_named_regex = new RegExp( "\\*+\\s*" + named_regex_str + "[\\r\\t\\f\\v ]*\\n", "g" );
+		var navbox_simple_regex = new RegExp( list_marker + "\\s*" + simple_regex_str + "[\\r\\t\\f\\v ]*\\n" + no_child_items, "g" );
+		var navbox_named_regex = new RegExp( list_marker + "\\s*" + named_regex_str + "[\\r\\t\\f\\v ]*\\n" + no_child_items, "g" );
 		//Find navbox templates
 		var navboxes = wikitext.match(navbox_regex);
 		if ( navboxes ) {
@@ -220,28 +235,28 @@ export default function unlink(wikitext, unlinkThese, ns, isDab) {
 			var replacement;
 			for ( var jj=0; jj<navboxes.length; jj++ ) {
 				replacement = navboxes[jj].replace(navbox_simple_regex, "").replace(navbox_named_regex, "");
-				wikitext = wikitext.replace(navboxes[jj], replacement);
+				wikitext = wikitext.replace(navboxes[jj], () => replacement);
 			}
 		}
 	} else if ( isDab ) {
 		// For disambiguation pages, entirely remove list items containing a backlink, including the
 		// preceding *'s and the following newline (but skiping list items with multiple links)
-		var dab_simple_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
-		var dab_named_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );	
+		var dab_simple_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
+		var dab_named_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );	
 		wikitext = wikitext.replace(dab_simple_regex, "").replace(dab_named_regex, "");
 	} else {
 		// For See also sections, entirely remove list items containing a backlink, including the
 		// preceding *'s and the following newline (but skiping list items with multiple links)
 		var seealso_regex = /==+\s*[Ss]ee [Aa]lso\s*==+\n+(?:^.*\n*)*?(?:(?===+)|$)/gm;
-		var seealso_simple_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
-		var seealso_named_regex = new RegExp( "\\*+[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n", "g" );
+		var seealso_simple_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + simple_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
+		var seealso_named_regex = new RegExp( list_marker + "[^\\[\\]\\n\\r]*" + named_regex_str + "[^\\[\\]\\n\\r]*\\n" + no_child_items, "g" );
 		var seealso = wikitext.match(seealso_regex);
 		if ( seealso ) {
 			// remove regex matches from wikitext
 			var replacement_seealso;
 			for ( var kk=0; kk<seealso.length; kk++ ) {
 				replacement_seealso = (seealso[kk]+"\n").replace(seealso_simple_regex, "").replace(seealso_named_regex, "");
-				wikitext = wikitext.replace(seealso[kk].trim(), replacement_seealso.trim());
+				wikitext = wikitext.replace(seealso[kk].trim(), () => replacement_seealso.trim());
 			}
 		}
 		// Other lists need manual review, in case the item should be retained unlinked (e.g. complete lists per [[WP:CSC]])
