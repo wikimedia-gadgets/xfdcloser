@@ -16,16 +16,17 @@ export default class AddOldXfdTask extends TaskItemController {
 	 * @returns {String} wikitext for old xfd template
 	 */
 	makeOldxfdWikitext(altpage) {
+		// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 		var result = this.model.venue.wikitext.oldXfd
 			.replace(/__DATE__/, dmyDateString(this.model.discussion.nominationDate))
 			.replace(/__DATE_YMD__/, ymdDateString(this.model.discussion.nominationDate))
-			.replace(/__ACTION__/, this.model.discussion.action)
-			.replace(/__SECTION__/, this.model.discussion.sectionHeader)
-			.replace(/__RESULT__/, this.model.result.getResultText())
+			.replace(/__ACTION__/, () => this.model.discussion.action)
+			.replace(/__SECTION__/, () => this.model.discussion.sectionHeader)
+			.replace(/__RESULT__/, () => this.model.result.getResultText())
 			.replace(/__FIRSTDATE__/, dmyDateString(this.model.discussion.firstCommentDate))
-			.replace(/__SUBPAGE__/, this.model.discussion.discussionSubpageName);
+			.replace(/__SUBPAGE__/, () => this.model.discussion.discussionSubpageName);
 		if ( altpage ) {
-			result = result.replace("}}", ` |altpage=${altpage}}}`);
+			result = result.replace("}}", () => ` |altpage=${altpage}}}`);
 		}
 		return result;
 	}
@@ -137,7 +138,7 @@ export default class AddOldXfdTask extends TaskItemController {
 
 		if ( oldAfdTemplate ) {
 			// Override the existing oldafdmulti
-			return wikitext.replace(oldAfdTemplate.wikitext, oldafdmulti);
+			return wikitext.replace(oldAfdTemplate.wikitext, () => oldafdmulti);
 		} else {
 			// Prepend to content ([[WP:Talk page layout]] is too complicated to automate)
 			return oldafdmulti + "\n" + wikitext.trim();

@@ -154,4 +154,25 @@ Foo bar baz qux
 		assert.strictEqual(result.newWikitext, `====Foobar====\nLorem ipsum <noinclude>[[${task.todaysLogpage}#{{anchorencode:Foobar}}|View log]]</noinclude>)\nBax qux etc\n{{subst:XfD relist|1=|2=1}}\n`);
 		assert.strictEqual(result.oldLogWikitext, "");
 	});
+	it("keeps dollar signs in the section header and page names when relisting a TfD", function() {
+		task.model.venue = Venue.Tfd();
+		task.model.discussion.sectionHeader = "A$$AP";
+		task.model.discussion.pages = ["Template:A$$AP"].map(t => mw.Title.newFromText(t));
+		const { oldLogWikitext } = task.getRelistWikitext("====A$$AP====\nLorem ipsum");
+		assert.ok(oldLogWikitext.includes(`on [[${task.todaysLogpage}#A$$AP|${GetRelistInfo.today}]]`));
+		assert.ok(oldLogWikitext.includes("* {{tfd links|A$$AP}}"));
+	});
+	it("keeps dollar signs in the discussion page name when adding an AfD to the new log page", function() {
+		task.model.venue = Venue.Afd();
+		task.model.discussion.discussionPageName = "Wikipedia:Articles for deletion/A$$AP";
+		const makePage = (title, content) => ({
+			title,
+			revisions: [{ timestamp: "2020-03-18T12:22Z", slots: { main: { content } } }]
+		});
+		const { newLogWikitext } = task.getTranscludingLogsInfo([
+			makePage(task.todaysLogpage, "<!-- Add new entries to the TOP of the following list -->"),
+			makePage("Wikipedia:Articles for deletion/Log/2020 March 18", "{{Wikipedia:Articles for deletion/A$$AP}}")
+		], "2020-03-25T12:22Z");
+		assert.strictEqual(newLogWikitext, "<!-- Add new entries to the TOP of the following list -->\n{{Wikipedia:Articles for deletion/A$$AP}}<!--Relisted-->");
+	});
 });

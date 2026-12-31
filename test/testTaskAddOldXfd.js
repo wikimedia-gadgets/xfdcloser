@@ -183,4 +183,19 @@ describe("AddBeingDeleted", function() {
 			redirect: false,
 		});
 	});
+	it("keeps dollar signs in the section header", function() {
+		discussion.sectionHeader = "A$$AP";
+		assert.strictEqual(
+			task.makeOldxfdWikitext(),
+			"{{Old TfD|date= 18 March 2020 |result=merge |disc=A$$AP}}\n"
+		);
+	});
+	it("keeps dollar signs in an existing banner", function() {
+		const wikitext = "{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP}}";
+		assert.strictEqual(
+			task.makeNewWikitext(wikitext, "Template talk:Foo"),
+			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP"+
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
+		);
+	});
 });
