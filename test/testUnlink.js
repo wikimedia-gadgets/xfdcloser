@@ -274,4 +274,29 @@ describe("unlink function", function() {
 			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 0), expected);
 		});
 	});
+	it("removes imagemap regions that contain a removed link", function() {
+		const wikitext = `<imagemap>
+File:Example.jpg|thumb|Photo of [[Foo]]
+poly 1 2 3 4 5 6 [[Foo|Label]]
+rect 1 2 3 4 [[foo]]
+circle 1 2 3 [[Bar]]
+default [[Foo]]
+desc bottom-left
+</imagemap>
+[[Foo]] text`;
+		const expected = `<imagemap>
+File:Example.jpg|thumb|Photo of Foo
+circle 1 2 3 [[Bar]]
+desc bottom-left
+</imagemap>
+Foo text`;
+		assert.strictEqual(unlink(wikitext, ["Foo"], 0), expected);
+	});
+	it("keeps imagemap regions that link to a page whose title only differs in capitalization", function() {
+		const wikitext = `<imagemap>
+File:Example.jpg
+rect 1 2 3 4 [[Foo Bar]]
+</imagemap>`;
+		assert.strictEqual(unlink(wikitext, ["Foo bar"], 0), wikitext);
+	});
 });
