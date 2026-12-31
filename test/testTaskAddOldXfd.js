@@ -241,14 +241,14 @@ describe("AddOldXfd (AfD)", function() {
 	it("uses a lowercase result for a single discussion", function() {
 		assert.strictEqual(
 			task.makeNewWikitext("Lorem ipsum", "Talk:Foo"),
-			"{{Old AfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum"
+			"{{Old XfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum"
 		);
 	});
 	it("capitalises an existing single lowercase result when adding a second discussion", function() {
 		const wikitext = "{{Old AfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Talk:Foo"),
-			"{{Old AfD multi |date=18 March 2020 |result='''Merge''' |page=Foo"+
+			"{{Old XfD multi |date=18 March 2020 |result='''Merge''' |page=Foo"+
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Foo}}\nLorem ipsum"
 		);
 	});
@@ -263,7 +263,7 @@ describe("AddOldXfd (AfD)", function() {
 			" |date2=1 June 2015 |result2=no consensus |page2=Foo (2nd nomination)}}";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Talk:Foo"),
-			"{{Old AfD multi |date1=1 June 2010 |result1='''Keep''' |page1=Foo"+
+			"{{Old XfD multi |date1=1 June 2010 |result1='''Keep''' |page1=Foo"+
 				" |date2=1 June 2015 |result2=No consensus |page2=Foo (2nd nomination)"+
 				" |date3=18 March 2020 |result3='''Merge''' |page3=Foo}}"
 		);
@@ -272,7 +272,7 @@ describe("AddOldXfd (AfD)", function() {
 		const wikitext = "{{Old AfD multi |date=1 June 2010 |result='''keep''' |page=foo bar |caption=lowercase caption}}";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Talk:Foo"),
-			"{{Old AfD multi |date=1 June 2010 |result='''Keep''' |page=foo bar |caption=lowercase caption"+
+			"{{Old XfD multi |date=1 June 2010 |result='''Keep''' |page=foo bar |caption=lowercase caption"+
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Foo}}"
 		);
 	});
