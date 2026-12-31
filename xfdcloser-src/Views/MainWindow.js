@@ -1,5 +1,4 @@
 import { $, mw, OO } from "../../globals";
-import appConfig from "../config";
 import DraggableMixin from "../Mixins/DraggableMixin";
 import MainWindowController from "../Controllers/MainWindowController";
 import ResultPanel from "./ResultPanel";
@@ -20,8 +19,7 @@ MainWindow.static.title = () => $("<span>").css({"font-weight":"normal"}).append
 	$("<a>").css({"font-weight": "bold"}).attr({"href": mw.util.getUrl("WP:XFDC"), "target": "_blank"}).text("XFDcloser"),
 	" (",
 	$("<a>").attr({"href": mw.util.getUrl("WT:XFDC"), "target": "_blank"}).text("talk"),
-	") ",
-	$("<span>").css({"font-size":"90%"}).text("v"+appConfig.script.version)
+	")"
 );
 MainWindow.static.size = "large";
 MainWindow.static.actions = [

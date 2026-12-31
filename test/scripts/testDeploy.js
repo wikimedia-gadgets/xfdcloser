@@ -107,7 +107,7 @@ describe("scripts/deploy.js", function() {
 			]);
 			assert.ok(edits.every(edit => edit.params.get("token") === "edit-token"));
 			assert.ok(edits.every(edit => edit.params.get("text") === "test content" &&
-				edit.params.get("summary").endsWith(" at abc123: Updated from repository")));
+				edit.params.get("summary") === "abc123: Updated from repository"));
 			if (auth.credentials.accessToken) {
 				assert.ok(requests.every(request => request.authorization === "Bearer test-access-token"));
 				assert.ok(!requests.some(request => request.params.get("action") === "login"));
@@ -136,6 +136,6 @@ describe("scripts/deploy.js", function() {
 			"MediaWiki:Gadget-XFDcloser-core.js",
 			"MediaWiki:Gadget-XFDcloser-core.css"
 		]);
-		assert.ok(edits.every(edit => edit.params.get("summary").endsWith(" at abc123: custom summary")));
+		assert.ok(edits.every(edit => edit.params.get("summary") === "abc123: custom summary"));
 	});
 });
