@@ -42,6 +42,16 @@ class MainWindowController {
 		const panelElement = currentPanel.$element.get(0);
 		this.model.suggestCurrentPanelHeight(stackElement.scrollHeight + panelElement.clientHeight/2 + 1);
 	}
+	/**
+	 * @param {Object} [options] see SanityChecks#getRedirections
+	 * @returns {Promise<Object<string,string>[]>} {from, to}[], or rejected with an error that the window can display
+	 */
+	getRedirections(options) {
+		return this.model.sanityChecks.getRedirections(options).then(
+			null,
+			code => rejection(new OO.ui.Error(`Could not check whether the nominated pages are redirects (${code || "unknown"} error).`))
+		);
+	}
 	getActionProcess(action) {
 		this.window.setErrorsLabels();
 		if ( action !== "save" ) {
@@ -66,7 +76,7 @@ class MainWindowController {
 					if ( !this.model.sanityChecks.showRedirections ) {
 						return 0;
 					}
-					return this.model.sanityChecks.getRedirections().then(redirections => {
+					return this.getRedirections().then(redirections => {
 						this.model.sanityChecks.setShowRedirections(false);
 						if ( !redirections.length ) {
 							return 0;
@@ -91,8 +101,9 @@ class MainWindowController {
 					if ( this.model.discussion.venue.expectRedirects ) {
 						return 0;
 					}
-					const redirections = this.model.sanityChecks.getRedirections({setExistences: true});
-					this.model.discussion.setRedirects(redirections);
+					return this.getRedirections({setExistences: true}).then(redirections => {
+						this.model.discussion.setRedirects(redirections);
+					});
 				})
 				.next(() => {
 					this.model.startTasks();

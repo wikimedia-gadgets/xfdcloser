@@ -199,5 +199,9 @@ describe("Redirect", function() {
 		assert.deepStrictEqual(Object.keys(transformed), ["text", "summary"]);
 		assert.strictEqual(transformed.text, "#REDIRECT [[Qux#Bazbar]]\n\n{{Rcat shell|\n{{R to related topic}}\n}}");
 	});
-
+	it("explains why there is nothing to do if the page already redirects to the target", async function() {
+		discussion.setRedirects([{ from: "Foobar", to: "Qux" }]);
+		await assert.rejects(async () => task.doTask());
+		assert.deepStrictEqual(model.warnings, ["None needed: already redirected to the target"]);
+	});
 });
