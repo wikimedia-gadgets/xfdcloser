@@ -723,7 +723,15 @@ const makeSoftMergeRationale = function() {
 
 const softRationaleTemplateRegEx = /\{\{subst:Wikipedia:XFDcloser\/Soft (deletion|merge) rationale[^}]*\}\} ?/;
 
+// Template names and their redirects on enwiki, in lowercase
+const redirectFromMergeTemplates = [
+	"r from merge", /* aliases: */ "r from former child", "r from merges", "r to merge", "r after merge", "redirect from merge", "r merge", "r from merger", "redirect after merge", "r from merged article", "r from a merge"
+];
+const redirectFromMoveTemplates = [
+	"r from move", /* aliases: */ "r move", "redirect from move", "r from page move", "redirect from page move", "r pm", "redirect pm", "redirect move", "r page move", "redirect page move", "r from rename", "r from a page move", "redirect from a page move", "r robin", "r mv"
+];
+
 export { getRelevantResults, getRelevantActions, getRelevantOptions, getRelevantPrefs, makeSoftDeleteRationale, makeSoftMergeRationale };
 
-export { resultsData, actions, options, prefs, defaultPrefValues, softDeletionRationaleTemplate, softMergeRationaleTemplate, softRationaleTemplateRegEx };
+export { resultsData, actions, options, prefs, defaultPrefValues, softDeletionRationaleTemplate, softMergeRationaleTemplate, softRationaleTemplateRegEx, redirectFromMergeTemplates, redirectFromMoveTemplates };
 // </nowiki>

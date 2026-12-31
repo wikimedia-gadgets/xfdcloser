@@ -1,7 +1,7 @@
 import { $, mw } from "../../../globals";
 import TaskItemController from "../TaskItemController";
 import RemoveNomTemplates from "./RemoveNomTemplates";
-import { rejection, dmyDateString, uniqueArray } from "../../util";
+import { rejection, dmyDateString, uniqueArray, makeLink } from "../../util";
 // <nowiki>
 
 /**
@@ -160,6 +160,10 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( !merger ) {
 			return rejection("unexpectedTitle");
 		}
+		const redirection = this.model.discussion.redirects.getMergeSource(page.title);
+		if ( redirection && redirection.reason === "merge" ) {
+			return rejection("redirectFromMerge");
+		}
 		return RemoveNomTemplates.transform(this, page, merger.mergeToTemplate);
 	}
 
@@ -170,6 +174,20 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		return $.when(this.transformNominatedPage(page)).then(
 			editParams => ({...editParams, baserevid: page.revisions[0].revid})
 		);
+	}
+
+	/**
+	 * @param {String} pageName name of the page that was edited
+	 */
+	warnIfNominatedPageWasRedirect(pageName) {
+		const redirection = this.model.discussion.redirects.getMergeSource(pageName);
+		const hasMergeToTemplate = this.getMergers().some(merger => merger.from.includes(pageName));
+		if ( !redirection || !hasMergeToTemplate ) return;
+		if ( redirection.reason === "move" ) {
+			this.model.addWarning(`Nominated page ${makeLink(redirection.from)} is currently a redirect tagged with {{${makeLink("Template:R from move", "R from move")}}}, so the article has likely been renamed during the discussion. The template has been placed at the new title.`);
+		} else {
+			this.model.addWarning(`Nominated article ${makeLink(redirection.from)} has been tagged, but it is currently a redirect.`);
+		}
 	}
 
 	doTask() {
@@ -231,7 +249,10 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 			this.model.getResolvedPageNames(),
 			{rvprop: "ids|content|timestamp"},
 			page => this.transformNominatedPageRevision(page),
-			() => this.model.trackStep(),
+			data => {
+				this.model.trackStep();
+				this.warnIfNominatedPageWasRedirect(data.edit.title);
+			},
 			(code, error, title) => this.handlePageError(code, error, title)
 		).catch( (errortype, code, error) => {
 			if ( errortype === "read" ) {
