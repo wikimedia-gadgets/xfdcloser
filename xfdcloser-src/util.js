@@ -495,6 +495,14 @@ const cleanupVoidTemplates = function(wikitext) {
 	return wikitext.replace(/\{\{subst:(?:\^|void)[^}]*\}\}/gi, "");
 }; 
 
+/**
+ * Checks all ancestors, not just the parent, because Parsoid adds a <section> between the box and the heading.
+ *
+ * @param {jQuery} $heading
+ * @returns {Boolean}
+ */
+const isInsideClosedDiscussionBox = $heading => $heading.closest("div.xfd-closed").length > 0;
+
 export {
 	encodeForUrl,
 	encodeForWikilinkFragment,
@@ -522,6 +530,7 @@ export {
 	mostFrequent,
 	normalisePageName,
 	windowOffsetTop,
-	cleanupVoidTemplates
+	cleanupVoidTemplates,
+	isInsideClosedDiscussionBox
 };
 // </nowiki>

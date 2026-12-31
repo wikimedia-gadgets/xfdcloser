@@ -82,7 +82,7 @@ describe("AddBeingDeleted", function() {
 	it("makes old xfd wikitext", function() {
 		assert.deepStrictEqual(
 			task.makeOldxfdWikitext(),
-			"{{oldtfdfull|date= 18 March 2020 |result=merge |disc=Foo and bar}}\n"
+			"{{Old TfD|date= 18 March 2020 |result=merge |disc=Foo and bar}}\n"
 		);
 	});
 	it("makes new wikitext (no page content)", function() {
@@ -104,7 +104,7 @@ describe("AddBeingDeleted", function() {
 				"|Wikipedia:Templates for discussion/Log/2019 June 18#Template:Foo}}";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
-			"{{Old AfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
+			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\n"
 		);
 	});
@@ -115,7 +115,7 @@ describe("AddBeingDeleted", function() {
 				"|Wikipedia:Templates for discussion/Log/2019 June 18#Template:Foo}}";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
-			"{{Old AfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
+			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=" +page1 +
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
 		);
 	});
@@ -123,7 +123,7 @@ describe("AddBeingDeleted", function() {
 		const wikitext = "{{Old AfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}}}";	
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
-			"{{Old AfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
+			"{{Old XfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
 		);
 	});
@@ -134,10 +134,22 @@ describe("AddBeingDeleted", function() {
 			"|Wikipedia:Templates for discussion/Log/2019 June 18#Template:Foo}}";
 		assert.strictEqual(
 			task.makeNewWikitext(wikitext, "Template talk:Foo"),
-			"{{Old AfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
+			"{{Old XfD multi |date1=2010 February 26 |result1='''Redirect to [[Template:Abbr]]''' |link1={{canonicalurl:Wikipedia:Templates for discussion/Log/2010 February 26#Template:Tooltip}}"+
 				" |date2=18 June 2019 |result2='''Keep''' |page2=" + page2 +
 				" |date3=18 March 2020 |result3='''Merge''' |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum"
 		);
+	});
+	[
+		"Old XfD multi", "Old xfd", "Old AfD multi", "Oldafdmulti", "Old TfD multi", "Oldtfdmulti",
+		"Old MfD multi", "Oldmfdmulti", "Old RfD multi", "Oldrfdmulti", "Oldcfdmulti"
+	].forEach(templateName => {
+		it(`adds to an existing {{${templateName}}} without losing its history`, function() {
+			const params = " |date1=1 June 2010 |result1='''Keep''' |page1=Page A |date2=1 June 2015 |result2='''No consensus''' |page2=Page B";
+			assert.strictEqual(
+				task.makeNewWikitext(`{{${templateName}${params}}}\nLoremipsum`, "Template talk:Foo"),
+				`{{Old XfD multi${params} |date3=18 March 2020 |result3='''Merge''' |page3=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}\nLoremipsum`
+			);
+		});
 	});
 	it("transforms a page with content", function() {
 		const transformed = task.transform({
@@ -170,6 +182,21 @@ describe("AddBeingDeleted", function() {
 			text: task.makeNewWikitext("", "Template talk:Foo"),
 			redirect: false,
 		});
+	});
+	it("keeps dollar signs in the section header", function() {
+		discussion.sectionHeader = "A$$AP";
+		assert.strictEqual(
+			task.makeOldxfdWikitext(),
+			"{{Old TfD|date= 18 March 2020 |result=merge |disc=A$$AP}}\n"
+		);
+	});
+	it("keeps dollar signs in an existing banner", function() {
+		const wikitext = "{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP}}";
+		assert.strictEqual(
+			task.makeNewWikitext(wikitext, "Template talk:Foo"),
+			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP"+
+				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
+		);
 	});
 });
 

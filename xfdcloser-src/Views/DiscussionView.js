@@ -2,7 +2,7 @@ import { $, mw, OO } from "../../globals";
 import DiscussionViewController from "../Controllers/DiscussionViewController";
 import { getRelevantResults } from "../data";
 import Discussion from "../Models/Discussion";
-import { dateFromSigTimestamp, dateFromParts } from "../util";
+import { dateFromSigTimestamp, dateFromParts, isInsideClosedDiscussionBox } from "../util";
 import * as prefs from "../prefs";
 // <nowiki>
 
@@ -130,7 +130,7 @@ DiscussionView.newFromHeadline = function({headingIndex, context, venue, current
 	const sectionHeader = $headlineSpan.text().trim();
 
 	// Check if already closed. Closed AfDs and MfDs have the box above the heading; others have it below.
-	if (/(afd|mfd)/.test(venue.type) && $heading.parent().attr("class") && $heading.parent().attr("class").includes("xfd-closed")) {
+	if (/(afd|mfd)/.test(venue.type) && isInsideClosedDiscussionBox($heading)) {
 		// Skip 
 		return;
 	} else if (!/(afd|mfd)/.test(venue.type) && $heading.next().attr("class")) {

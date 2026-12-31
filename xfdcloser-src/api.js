@@ -220,7 +220,7 @@ class API extends mw.Api {
 	}
 }
 
-const api = new API(`XFDcloser/${config.script.version} ( https://en.wikipedia.org/wiki/WP:XFDC )`);
+const api = new API("XFDcloser ( https://en.wikipedia.org/wiki/WP:XFDC )");
 
 export default api;
 // </nowiki>
