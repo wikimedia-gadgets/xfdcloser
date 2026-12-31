@@ -40,15 +40,25 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 	}
 
 	/**
-	 * @returns {Merger[]}
+	 * @param {ResultItem} pageResult
+	 * @returns {Boolean} page is merged into itself, so it doesn't need merge templates
+	 */
+	isMergeIntoSelf(pageResult) {
+		const resolvedPageName = this.model.discussion.redirects.resolveOne(pageResult.pageName);
+		return pageResult.hasTargetPage(pageResult.pageName) || pageResult.hasTargetPage(resolvedPageName);
+	}
+
+	/**
+	 * @returns {Merger[]} mergers, excluding pages that are merged into themselves
 	 */
 	getMergers() {
+		const pageResults = this.model.getPageResults().filter(pageResult => !this.isMergeIntoSelf(pageResult));
 		const targets = uniqueArray(
-			this.model.getPageResults().map(pageResult => pageResult.getFormattedTarget({raw: true}))
+			pageResults.map(pageResult => pageResult.getFormattedTarget({raw: true}))
 		);
 		const curdate = dmyDateString(new Date());
 		return targets.map(target => {
-			const mergeFromPages = this.model.getPageResults()
+			const mergeFromPages = pageResults
 				.filter(pageResult => pageResult.getFormattedTarget({raw: true}) === target )
 				.map(pageResult => this.model.discussion.redirects.resolveOne(pageResult.pageName)
 				);
@@ -98,7 +108,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.venue.type !== "afd" ) return rejection("unexpectedVenue");
 
 		const targetPageResults = this.model.getPageResults("merge").filter(
-			pageResult => mw.Title.newFromText(pageResult.getFormattedTarget({raw: true})).getPrefixedText() === page.title
+			pageResult => pageResult.hasTargetPage(page.title) && !this.isMergeIntoSelf(pageResult)
 		);
 		if ( !targetPageResults.length ) {
 			return rejection("unexpectedTarget");
@@ -123,6 +133,12 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.aborted ) return rejection("aborted");
 
 		const merger = this.getMergers().find(merger => merger.from.includes(page.title));
+		const isMergedIntoSelf = this.model.getPageResults().some(
+			pageResult => pageResult.hasTargetPage(page.title) && this.isMergeIntoSelf(pageResult)
+		);
+		if ( !merger && isMergedIntoSelf ) {
+			return RemoveNomTemplates.transform(this, page);
+		}
 		if ( !merger ) {
 			return rejection("unexpectedTitle");
 		}
@@ -131,14 +147,14 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 
 	doTask() {
 		const mergers = this.getMergers();
-		if ( mergers.length === 0 ) {
+		if ( this.model.getPageResults().length === 0 ) {
 			this.model.addWarning("None found");
 			return rejection();
 		}
 		// Filter out targets which are also nominated pages
 		const mergersToNotNominatedPages = mergers.filter(merger => !merger.isNominatedPage);
 		const afdMergePageResults = this.model.venue.type === "afd"
-			? this.model.getPageResults("merge")
+			? this.model.getPageResults("merge").filter(pageResult => !this.isMergeIntoSelf(pageResult))
 			: [];
 		const beingMergedFromTargets = uniqueArray(
 			afdMergePageResults.map(pageResult =>
