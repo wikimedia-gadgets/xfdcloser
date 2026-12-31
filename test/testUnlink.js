@@ -172,6 +172,108 @@ describe("unlink function", function() {
 		const portals = "{{Portal|Foo|A$$AP}}";
 		assert.strictEqual(unlink(portals, ["Portal:Foo"], 0), "{{Portal|A$$AP}}");
 	});
+	describe("list items with child items", function() {
+		it("marks a parent item for review instead of removing it (navbox)", function() {
+			const wikitext = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			const expected = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 10), expected);
+		});
+		it("still removes child items (navbox)", function() {
+			const wikitext = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			const expected = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+}}`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 10), expected);
+		});
+		it("marks a parent item for review instead of removing it (See also section)", function() {
+			const wikitext = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			const expected = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 0), expected);
+		});
+		it("still removes child items (See also section)", function() {
+			const wikitext = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			const expected = `==See also==
+* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+
+==References==`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 0), expected);
+		});
+		it("marks a parent item for review instead of removing it (disambiguation page)", function() {
+			const wikitext = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			const expected = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 0), expected);
+		});
+		it("still removes child items (disambiguation page)", function() {
+			const wikitext = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			const expected = `* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 0), expected);
+		});
+	});
 	it("removes imagemap regions that contain a removed link", function() {
 		const wikitext = `<imagemap>
 File:Example.jpg|thumb|Photo of [[Foo]]
