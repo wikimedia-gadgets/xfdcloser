@@ -169,6 +169,17 @@ class ResultItem {
 	}
 
 	/**
+	 * Check if the target is a particular page, or a section of it
+	 * @param {String} pageName
+	 * @returns {Boolean}
+	 */
+	hasTargetPage(pageName) {
+		if ( !this.targetIsValid || !this.showTarget ) return false;
+		const targetTitle = mw.Title.newFromText(this.targetPageName);
+		return targetTitle.getPrefixedText() === mw.Title.newFromText(pageName).getPrefixedText();
+	}
+
+	/**
 	 * @returns {Boolean}
 	 */
 	isValid() {

@@ -63,6 +63,12 @@ describe("unlink function", function() {
 		assert.strictEqual(unlinked2, expected2, "Two pages");
 	});
 
+	it("removes an empty See also section at the end of the page", function() {
+		const wikitext = "Lorem ipsum.\n\n==See also==\n*{{Portal-inline|Foo}}";
+		assert.strictEqual(unlink(wikitext, ["Portal:Foo"], 0).trim(), "Lorem ipsum.");
+		assert.strictEqual(unlink(wikitext + "\n", ["Portal:Foo"], 0).trim(), "Lorem ipsum.");
+	});
+
 	it("unlinks list items", function() {
 		var unlinked1 = unlink(listItems, ["Lorem"], 0);
 		var expected1 = "{{subst:void}}*{{subst:^|<strong>}}Lorem{{subst:^|</strong>}}\n*ipsum [[dolor]]\n*[[sit]] [[amet]]\n*[[consectetur]]";
@@ -151,4 +157,146 @@ describe("unlink function", function() {
 		assert.strictEqual(unlinked10, expected10, "{{Subject bar}} per [[Special:Diff/903501933]]");
 	});
 
+	it("keeps dollar signs in See also sections", function() {
+		const seeAlso = "==See also==\n*[[Foo]]\n*[[Bar]], costs $$5 or $&\n\n==References==";
+		assert.strictEqual(
+			unlink(seeAlso, ["Foo"], 0),
+			"==See also==\n*[[Bar]], costs $$5 or $&\n\n==References=="
+		);
+	});
+	it("keeps dollar signs in navboxes", function() {
+		const navbox = "{{Navbox\n|title=A$$AP\n|list1=\n*[[Foo]]\n*[[Bar]]\n}}";
+		assert.strictEqual(unlink(navbox, ["Foo"], 10), "{{Navbox\n|title=A$$AP\n|list1=\n*[[Bar]]\n}}");
+	});
+	it("keeps dollar signs in portal templates", function() {
+		const portals = "{{Portal|Foo|A$$AP}}";
+		assert.strictEqual(unlink(portals, ["Portal:Foo"], 0), "{{Portal|A$$AP}}");
+	});
+	describe("list items with child items", function() {
+		it("marks a parent item for review instead of removing it (navbox)", function() {
+			const wikitext = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			const expected = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 10), expected);
+		});
+		it("still removes child items (navbox)", function() {
+			const wikitext = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+}}`;
+			const expected = `{{Navbox
+|list1=
+* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+}}`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 10), expected);
+		});
+		it("marks a parent item for review instead of removing it (See also section)", function() {
+			const wikitext = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			const expected = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 0), expected);
+		});
+		it("still removes child items (See also section)", function() {
+			const wikitext = `==See also==
+* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+
+==References==`;
+			const expected = `==See also==
+* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+
+==References==`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 0), expected);
+		});
+		it("marks a parent item for review instead of removing it (disambiguation page)", function() {
+			const wikitext = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			const expected = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+{{subst:void}}* {{subst:^|<strong>}}Group{{subst:^|</strong>}}
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			assert.strictEqual(unlink(wikitext, ["Group dance"], 0), expected);
+		});
+		it("still removes child items (disambiguation page)", function() {
+			const wikitext = `* [[Partner dance|Partner]]
+** [[Slow dance|Slow]]
+* [[Group dance|Group]]
+** [[Line dance|Line]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			const expected = `* [[Partner dance|Partner]]
+* [[Group dance|Group]]
+** [[Round dance|Round]]
+{{Surname}}`;
+			assert.strictEqual(unlink(wikitext, ["Slow dance", "Line dance"], 0), expected);
+		});
+	});
+	it("removes imagemap regions that contain a removed link", function() {
+		const wikitext = `<imagemap>
+File:Example.jpg|thumb|Photo of [[Foo]]
+poly 1 2 3 4 5 6 [[Foo|Label]]
+rect 1 2 3 4 [[foo]]
+circle 1 2 3 [[Bar]]
+default [[Foo]]
+desc bottom-left
+</imagemap>
+[[Foo]] text`;
+		const expected = `<imagemap>
+File:Example.jpg|thumb|Photo of Foo
+circle 1 2 3 [[Bar]]
+desc bottom-left
+</imagemap>
+Foo text`;
+		assert.strictEqual(unlink(wikitext, ["Foo"], 0), expected);
+	});
+	it("keeps imagemap regions that link to a page whose title only differs in capitalization", function() {
+		const wikitext = `<imagemap>
+File:Example.jpg
+rect 1 2 3 4 [[Foo Bar]]
+</imagemap>`;
+		assert.strictEqual(unlink(wikitext, ["Foo bar"], 0), wikitext);
+	});
 });

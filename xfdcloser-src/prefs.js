@@ -1,5 +1,4 @@
 import { mw } from "../globals";
-import config from "./config";
 import { defaultPrefValues } from "./data";
 // <nowiki>
 
@@ -7,7 +6,7 @@ import { defaultPrefValues } from "./data";
 const API = new mw.Api({
 	ajax: {
 		headers: { 
-			"Api-User-Agent": `XFDcloser/${config.script.version} ( https://en.wikipedia.org/wiki/WP:XFDC )`
+			"Api-User-Agent": "XFDcloser ( https://en.wikipedia.org/wiki/WP:XFDC )"
 		}
 	}
 });

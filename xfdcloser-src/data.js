@@ -280,7 +280,7 @@ const rcats = [
 			"R from fictional character",
 			"R from fictional element",
 			"R from fictional location",
-			"R to TV episode list entry"
+			"R from television episode"
 		]
 	},
 	{
@@ -488,7 +488,8 @@ const actions = [
 	},
 	{
 		label: "Add merge templates, tag talk pages",
-		name: "mergeAndUpdate"
+		name: "mergeAndUpdate",
+		venues: ["afd", "mfd"]
 	},
 	{
 		label: "No automated actions",
@@ -551,7 +552,6 @@ const options = [
 			{label: "Merge (Infoboxes)", data:"merge-infobox"},
 			{label: "Merge (Navigation templates)", data:"merge-navigation"},
 			{label: "Merge (Link templates)", data:"merge-link"},
-			{label: "Merge (Sports)", data:"merge-sports"},
 			{label: "Merge (Other)", data:"merge-other"},
 			{label: "Merge (Meta)", data:"merge-meta"}
 		]
@@ -571,6 +571,14 @@ const options = [
 		venues: ["afd"],
 		items: rcats,
 		value: ["{{R to related topic}}"]
+	},
+	{
+		name: "removeMergeTemplates",
+		label: "Remove merge templates",
+		type: "toggleSwitch",
+		venues: ["afd"],
+		independentOfAction: true,
+		value: true
 	}
 ];
 
@@ -669,19 +677,19 @@ const getRelevantActions = function(venueType, userIsSysop, result) {
 		console.log("No results data for", {venueType, userIsSysop, result});
 		
 	}
-	return actions.filter(action => resultData.actions.includes(action.name));
+	return actions.filter(action => resultData.actions.includes(action.name) && isRelevant(venueType, userIsSysop)(action));
 };
 
 /**
  * @param {String} venueType type of venue, e.g. "afd"
  * @param {Boolean} userIsSysop
- * @param {String} result
- * @returns {Object[]} relevant actions with only relevant options
+ * @param {Object[]} actions
+ * @returns {Object[]} relevant options for the actions and venue
  */
 const getRelevantOptions = function(venueType, userIsSysop, actions) {
 	const actionOptions = actions.flatMap(action => action.options || []);
 	return options.filter(option => (
-		actionOptions.includes(option.name) && isRelevant(venueType, userIsSysop)(option)
+		(actionOptions.includes(option.name) || option.independentOfAction) && isRelevant(venueType, userIsSysop)(option)
 	)).map(option => ({...option})); // Make copies of objects, so the originals here are not touched
 };
 

@@ -67,16 +67,17 @@ export default class RelistInfo extends TaskItemController {
 		case "ffd":
 		case "tfd": {
 			// Discussion on old log page gets closed
+			// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 			const xfdCloseTop = this.model.venue.wikitext.closeTop
 				.replace(/__RESULT__/, "relisted")
-				.replace(/__TO_TARGET__/, ` on [[${this.todaysLogpage}#${this.model.discussion.sectionHeader}|${RelistInfo.today}]]`)
+				.replace(/__TO_TARGET__/, () => ` on [[${this.todaysLogpage}#${this.model.discussion.sectionHeader}|${RelistInfo.today}]]`)
 				.replace(/__RATIONALE__/, ".")
 				.replace(/__SIG__/, config.user.sig);
 			// List of nominated pages
 			const pagesList = this.model.discussion.pages.map(
 				page => this.model.venue.wikitext.pagelinks.replace(
 					"__PAGE__",
-					page.getMain() + (page.getNamespaceId() === 828 ? "|module=Module" : "")
+					() => page.getMain() + (page.getNamespaceId() === 828 ? "|module=Module" : "")
 				)
 			).join("");
 			oldLogWikitext = `${heading}\n${xfdCloseTop}\n${pagesList + this.model.venue.wikitext.closeBottom}`;
@@ -212,7 +213,7 @@ export default class RelistInfo extends TaskItemController {
 		const listCommentPattern = new RegExp("<!-- Add new entries to the TOP of the following list -->","i");
 		const newLogWikitext = newLogContent.replace(
 			listCommentPattern,
-			"<!-- Add new entries to the TOP of the following list -->\n{{" +
+			() => "<!-- Add new entries to the TOP of the following list -->\n{{" +
 			this.model.discussion.discussionPageName + "}}<!--Relisted-->"
 		);		
 		

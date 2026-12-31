@@ -1,5 +1,4 @@
 import { OO } from "../../globals";
-import appConfig from "../config";
 // <nowiki>
 
 // Value for indtertimate progress per https://doc.wikimedia.org/oojs-ui/master/js/#!/api/OO.ui.ProgressBarWidget
@@ -43,9 +42,13 @@ class TaskItem {
 		this.done = false;
 		this.aborted = false;
 		this.failed = false;
+		this.additionalPrecedingTasks = [];
 	}
 	get name() {
 		return this.taskName;
+	}
+	get finished() {
+		return this.done || this.failed;
 	}
 	get progress() {
 		if ( !this.started ) {
@@ -112,12 +115,12 @@ class TaskItem {
 
 		// XFDC Unlinker
 		if ( typeof this.summary === "string" && this.summary.trim() ) {
-			return prefix + this.summary + " " + appConfig.script.advert;
+			return prefix + this.summary;
 		}
 
 		const link = this.discussion && this.discussion.discussionPageLink;
 		if ( !link ) {
-			return (prefix + appConfig.script.advert).trim();
+			return prefix.trim();
 		}
 
 		const main = options.short
@@ -125,7 +128,7 @@ class TaskItem {
 			? `[[${link}]]`
 			// Closing XFDs
 			: `[[${link}]] closed as ${this.result.getResultText() + " " + this.result.getFormattedTargetWithPreposition()}`.trim();
-		return prefix + main + " " + appConfig.script.advert;
+		return prefix + main;
 	}
 
 	/**
@@ -187,6 +190,15 @@ class TaskItem {
 		this.precedingTask = { task, requiredState };
 		task.connect(this, { "update": "onPrecedingTaskUpdate"});
 	}
+	/**
+	 * Require an additional task to reach a state before this task can proceed, on top of the one set by setPrecedingTask
+	 * @param {TaskItem} task
+	 * @param {String} requiredState
+	 */
+	addPrecedingTask(task, requiredState) {
+		this.additionalPrecedingTasks.push({ task, requiredState });
+		task.connect(this, { "update": "onPrecedingTaskUpdate"});
+	}
 	onPrecedingTaskUpdate() {
 		if (this.canProceed()) {
 			this.start();
@@ -194,11 +206,10 @@ class TaskItem {
 		this.emit("update");
 	}
 	canProceed() {
-		if ( !this.precedingTask ) {
-			return true;
-		}
-		const { task, requiredState } = this.precedingTask;
-		return !!task[requiredState];
+		const allPrecedingTasks = this.precedingTask
+			? [this.precedingTask, ...this.additionalPrecedingTasks]
+			: this.additionalPrecedingTasks;
+		return allPrecedingTasks.every(({ task, requiredState }) => !!task[requiredState]);
 	} 
 	start() {
 		if ( this.starting ) return false;

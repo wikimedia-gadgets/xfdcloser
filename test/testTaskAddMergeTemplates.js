@@ -1,13 +1,12 @@
 /* eslint-env node, mocha */
 import assert from "assert";
-import { mw } from "../globals";
+import { $, mw } from "../globals";
 import AddMergeTemplates from "../xfdcloser-src/Controllers/Tasks/AddMergeTemplates";
 import TaskItem from "../xfdcloser-src/Models/TaskItem";
 import Discussion from "../xfdcloser-src/Models/Discussion";
 import Venue from "../xfdcloser-src/Venue";
 import Result from "../xfdcloser-src/Models/Result";
 import Options from "../xfdcloser-src/Models/Options";
-import config from "../xfdcloser-src/config";
 import { dmyDateString } from "../xfdcloser-src/util";
 
 // Mock widgets
@@ -76,7 +75,7 @@ describe("AddMergeTemplates", function() {
 		}
 		assert.deepStrictEqual(transformed, {
 			text: `{{Afd-merge to|Qux|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem impsum`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]] " + config.script.advert
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformNominatedPage replaces nomination template with mergeTo template", function() {
@@ -94,7 +93,7 @@ Lorem impsum`
 		}
 		assert.deepStrictEqual(transformed, {
 			text: `{{Afd-merge to|Qux|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem impsum`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]] " + config.script.advert
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformNominatedPage does not edit unexpected page", function() {
@@ -138,7 +137,7 @@ Lorem impsum`
 		}
 		assert.deepStrictEqual(transformed, {
 			prependtext: `{{Afd-merge from|Foo|discussion=discussionName|date=${dmyDateString(dateNow)}}}\n{{Afd-merge from|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\n`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]] " + config.script.advert
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformTargetTalk does not edit unexpected target page", function() {
@@ -153,6 +152,152 @@ Lorem impsum`
 			throw new Error("Transformation promise was resolved");
 		}, code => {
 			assert.strictEqual(code, "unexpectedTarget");
+		});
+	});
+
+	it("transformTargetPage prepends {{Being merged from}} templates for AFD merges", function() {
+		const transformed = task.transformTargetPage({
+			title: "Qux",
+			content: "Lorem impsum"
+		});
+		assert.deepStrictEqual(transformed, {
+			prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n" +
+				"{{Being merged from|Bar|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
+		});
+	});
+
+	it("adds templates to each distinct target using its own sources", function() {
+		result.setMultimode(true);
+		result.setResultSummary("merge");
+		const [foo, bar] = result.multimodeResults.getItems();
+		foo.setSelectedResultName("merge");
+		foo.setTargetPageName("Qux");
+		bar.setSelectedResultName("merge");
+		bar.setTargetPageName("Quux");
+
+		const edits = [];
+		task.api = {
+			editWithRetry(titles, getParams, transform, onSuccess) {
+				titles.forEach(title => {
+					edits.push({title, params: transform({title, content: "Existing content"})});
+					onSuccess();
+				});
+				return $.Deferred().resolve();
+			}
+		};
+
+		return task.doTask().then(() => {
+			const targetEdits = edits.filter(edit => ["Qux", "Quux"].includes(edit.title));
+			assert.deepStrictEqual(targetEdits, [
+				{
+					title: "Qux",
+					params: {
+						prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+						summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+					}
+				},
+				{
+					title: "Quux",
+					params: {
+						prependtext: "{{Being merged from|Bar|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+						summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+					}
+				}
+			]);
+		});
+	});
+
+	it("transformTargetPage edits the whole target page when a section is specified", function() {
+		result.singleModeResult.setTargetPageName("Qux#Section");
+		const transformed = task.transformTargetPage({
+			title: "Qux",
+			content: "Lorem impsum"
+		});
+		assert.ok(transformed.prependtext.includes("{{Being merged from|Foo|"));
+		assert.ok(transformed.prependtext.includes("{{Being merged from|Bar|"));
+	});
+
+	it("transformTargetPage adds templates for a soft merge", function() {
+		result.singleModeResult.setSoftResult(true);
+		const transformed = task.transformTargetPage({
+			title: "Qux",
+			content: "Lorem impsum"
+		});
+		assert.deepStrictEqual(transformed, {
+			prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n" +
+				"{{Being merged from|Bar|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as soft merge into [[Qux]]"
+		});
+	});
+
+	it("transformTargetPage does not add a template outside AFD", function() {
+		model.venue = Venue.Mfd();
+		const transformed = task.transformTargetPage({
+			title: "Qux",
+			content: "Lorem impsum"
+		});
+		return transformed.then(
+			() => { throw new Error("Transformation promise was resolved"); },
+			code => { assert.strictEqual(code, "unexpectedVenue"); }
+		);
+	});
+	it("keeps dollar signs in page names", function() {
+		discussion.pages = [mw.Title.newFromText("A$$AP")];
+		model.pageNames = discussion.pagesNames;
+		discussion.discussionPageName = "Wikipedia:Articles for deletion/A$$AP";
+		result.singleModeResult.setTargetPageName("Ke$$ha");
+		const [merger] = task.getMergers();
+		const date = dmyDateString(dateNow);
+		assert.strictEqual(merger.mergeToTemplate.trim(), `{{Afd-merge to|Ke$$ha|discussion=A$$AP|date=${date}}}`);
+		assert.strictEqual(merger.mergeFromTemplates[0].trim(), `{{Afd-merge from|A$$AP|discussion=A$$AP|date=${date}}}`);
+	});
+	describe("page merged into itself", function() {
+		const nominationTemplate = `<!-- Please do not remove or change this AfD message until the discussion has been closed. -->
+{{Article for deletion/dated|page=Foo|timestamp=20200617061910|year=2020|month=June|day=17|substed=yes|help=off}}
+<!-- Once discussion is closed, please place on talk page: {{Old AfD multi|page=Foo|date=17 June 2020|result='''keep'''}} -->
+<!-- End of AfD message, feel free to edit beyond this point -->
+`;
+		let edits;
+		beforeEach(function() {
+			edits = {};
+			task.api = {
+				editWithRetry(titles, getParams, transform, onSuccess) {
+					titles.forEach(title => {
+						const params = transform({title, content: `${nominationTemplate}Lorem ipsum`});
+						edits[title] = [...(edits[title] || []), params];
+						onSuccess();
+					});
+					return $.Deferred().resolve();
+				}
+			};
+		});
+
+		it("only removes the nomination template if nothing else is merged into it", function() {
+			discussion.pages = [mw.Title.newFromText("Foo")];
+			model.pageNames = ["Foo"];
+			result.singleModeResult.setTargetPageName("foo#Section");
+			return task.doTask().then(() => {
+				assert.deepStrictEqual(edits, {
+					"Foo": [{ text: "Lorem ipsum", summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Foo#Section]]" }]
+				});
+			});
+		});
+		it("doesn't list the target as one of its own sources if another page is merged into it", function() {
+			result.singleModeResult.setTargetPageName("Bar");
+			const summary = "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Bar]]";
+			return task.doTask().then(() => {
+				assert.deepStrictEqual(edits, {
+					"Bar": [
+						{
+							prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+							summary
+						},
+						{ text: "Lorem ipsum", summary }
+					],
+					"Foo": [{ text: `{{Afd-merge to|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem ipsum`, summary }]
+				});
+			});
 		});
 	});
 });
