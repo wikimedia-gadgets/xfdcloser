@@ -95,5 +95,53 @@
 		"sourcePage": "Black Zero",
 		"nominationName": "Wikipedia:Articles for deletion/Black Zero",
 		"expectedWikicode": "{{About|Foo}}\nIntro\n{{Infobox <!--comment-->\n|a = b\n}}Text\n"
+	},
+	"leave templates alone if their name only starts with the name of a merge template": {
+		"oldWikicode": "{{Included list|Foo bar}}\n{{Include-USGov|Foo bar}}\n{{Merge partner|Foo bar}}\n{{Merge|Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "{{Included list|Foo bar}}\n{{Include-USGov|Foo bar}}\n{{Merge partner|Foo bar}}\nTest\n"
+	},
+	"allow whitespace, line breaks and comments after the template name": {
+		"oldWikicode": "{{Merge from |1=Foo bar}}\n{{Merge from\n|1=Foo bar\n}}\n{{Merge from<!-- comment -->|1=Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "Test\n"
+	},
+	"remove aliases whose names start with the name of another merge template": {
+		"oldWikicode": "{{Merge discussion|Foo bar}}\n{{Merge-multiple-to|Foo bar}}\n{{Being merged into|Foo bar}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "Test\n"
+	},
+	"leave templates alone if they mention a page whose name only contains sourcePage or nominationName": {
+		"oldWikicode": "{{Merge from |1=Early Pleistocene |target=Quaternary |afd=Early Pleistocene |date =December 2026 }}\n{{Merge|Pleistocene (film)}}\n{{Merge|ABC123|discuss=Wikipedia:Articles for deletion/Pleistocene (2nd nomination)}}\n{{Merge|Pleistocene}}\nTest\n",
+		"sourcePage": "Pleistocene",
+		"nominationName": "Wikipedia:Articles for deletion/Pleistocene",
+		"expectedWikicode": "{{Merge from |1=Early Pleistocene |target=Quaternary |afd=Early Pleistocene |date =December 2026 }}\n{{Merge|Pleistocene (film)}}\n{{Merge|ABC123|discuss=Wikipedia:Articles for deletion/Pleistocene (2nd nomination)}}\nTest\n"
+	},
+	"detect sourcePage and nominationName in links, sections and talk pages": {
+		"oldWikicode": "{{Merge|Foo bar#History}}\n{{Merge|[[Foo bar]]}}\n{{Merge|[[:Foo bar|Foo]]}}\n{{Merge|ABC123|discuss=Talk:Foo bar#Merge}}\n{{Merge|ABC123|discuss=WP:Articles for deletion/Foo bar}}\n{{Merge|ABC123|reason=See [[Wikipedia:Articles for deletion/Foo bar]]}}\nTest\n",
+		"sourcePage": "Foo bar",
+		"nominationName": "Wikipedia:Articles for deletion/Foo bar",
+		"expectedWikicode": "Test\n"
+	},
+	"detect a nomination whose name is different from sourcePage": {
+		"oldWikicode": "<!-- Please do not remove or change this AfD message until the discussion has been closed. -->\n{{Article for deletion/dated|page=Son (2nd nomination)|action=deletion|timestamp=20261228145728|year=2026|month=December|day=28|demospace=n|substed=y|origtag=afdx}}\n<!-- Once discussion is closed, please place on talk page: {{Old AfD multi|page=Son (2nd nomination)|date=28 December 2026|result='''keep'''}} -->\n<!-- End of AfD message, feel free to edit beyond this point -->\n{{Article for deletion/dated|page=Son (2nd nomination)}}\n{{Being merged from|ABC123|discussion=Son (2nd nomination)|date=December 2026}}\n{{Merge|Son (2nd nomination)}}\nTest\n",
+		"sourcePage": "Son",
+		"nominationName": "Wikipedia:Articles for deletion/Son (2nd nomination)",
+		"expectedWikicode": "{{Merge|Son (2nd nomination)}}\nTest\n"
+	},
+	"leave templates alone if sourcePage is only the name of a section": {
+		"oldWikicode": "{{Merge|Foo bar#History}}\n{{Merge|History}}\nTest\n",
+		"sourcePage": "History",
+		"nominationName": "Wikipedia:Articles for deletion/History",
+		"expectedWikicode": "{{Merge|Foo bar#History}}\nTest\n"
+	},
+	"leave templates alone if sourcePage is only the name of the template": {
+		"oldWikicode": "{{Merge|Foo bar}}\n{{Merge|Merge}}\nTest\n",
+		"sourcePage": "Merge",
+		"nominationName": "Wikipedia:Articles for deletion/Merge",
+		"expectedWikicode": "{{Merge|Foo bar}}\nTest\n"
 	}
 }
