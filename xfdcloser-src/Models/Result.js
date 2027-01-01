@@ -182,7 +182,7 @@ class Result {
 		} else { 
 			const resultText = this.isMultimode ? this.resultSummary.trim() : this.singleModeResult.getResultText();
 			const resultWikitext = resultText ? `'''${resultText}'''` : "";
-			const targetWikitext = this.getFormattedTarget({prepend: " to "});
+			const targetWikitext = this.getFormattedTargetWithPreposition();
 			const rationaleWikitext = this.getFormattedRationale("punctuated") || ".";
 			return `The result of the discussion was ${resultWikitext}${targetWikitext}${rationaleWikitext}`;
 		}
@@ -232,6 +232,13 @@ class Result {
 		return this.isMultimode ? "" : this.singleModeResult.getFormattedTarget(format);
 	}
 
+	/**
+	 * @returns {String} formatted target page, prepended with a space and preposition (e.g. " into [[Foo]]"), or an empty string if there is no target to show
+	 */
+	getFormattedTargetWithPreposition() {
+		return this.getFormattedTarget({prepend: ` ${this.singleModeResult.targetPreposition} `});
+	}
+
 	getResultsByPage() {
 		return this.isMultimode
 			? this.multimodeResults.getItems()
@@ -279,7 +286,7 @@ class Result {
 				return  `*''' ''' ${pageLink}\n`;
 			}
 			const formattedTarget = result.showTarget && ( result.getFormattedTarget() || "[[]]" );
-			return `*'''${resultText}''' ${pageLink}${formattedTarget ? " to " + formattedTarget : ""}\n`;
+			return `*'''${resultText}''' ${pageLink}${formattedTarget ? ` ${result.targetPreposition} ${formattedTarget}` : ""}\n`;
 		}).join("");
 		this.rationale = results + this.rationale;
 		this.emit("update");

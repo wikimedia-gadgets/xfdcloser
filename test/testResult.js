@@ -229,6 +229,9 @@ describe("Result", function() {
 			model.singleModeResult.setSelectivelyResult(true);
 			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''merge selectively'''.", "Selectively merge result");
 
+			model.singleModeResult.setTargetPageName("Foobar");
+			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''merge selectively''' into [[Foobar]].", "Selectively merge result with target");
+
 			model.singleModeResult.setSelectedResultName("custom");
 			model.singleModeResult.setCustomResultText("baz qux");
 			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''baz qux'''.", "Custom result");
@@ -383,7 +386,7 @@ describe("Result", function() {
 			model.setResultSummary("do not delete");
 			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''do not delete'''.", "No rationale");
 			model.copyResultsToRationale();
-			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''do not delete'''.\n*'''Keep''' [[Foo]]\n*'''Merge''' [[Bar]] to [[Qux]]", "With rationale");			
+			assert.strictEqual(model.previewWikitext, "The result of the discussion was '''do not delete'''.\n*'''Keep''' [[Foo]]\n*'''Merge''' [[Bar]] into [[Qux]]", "With rationale");			
 		});
 		it("correctly sets validity", function() {
 			assert.strictEqual(model.isValid, false, "Initially invalid");
