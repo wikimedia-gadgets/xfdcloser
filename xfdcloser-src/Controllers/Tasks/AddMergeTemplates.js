@@ -67,6 +67,23 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 	}
 
 	/**
+	 * @param {ResultItem} pageResult
+	 * @returns {Boolean} nominated page is a redirect tagged with {{R from merge}}
+	 */
+	isAlreadyMerged(pageResult) {
+		const { redirects } = this.model.discussion;
+		const redirection = redirects.getMergeSource(redirects.resolveOne(pageResult.pageName));
+		return !!redirection && redirection.reason === "merge";
+	}
+
+	/**
+	 * @returns {ResultItem[]} page results that need {{Being merged from}} on their target. Pages that have already been merged don't need it.
+	 */
+	getPageResultsBeingMerged() {
+		return this.getPageResultsToTag("merge").filter(pageResult => !this.isAlreadyMerged(pageResult));
+	}
+
+	/**
 	 * @returns {Merger[]} mergers, excluding redundant merges of pages into themselves
 	 */
 	getMergers() {
@@ -125,7 +142,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.aborted ) return rejection("aborted");
 		if ( this.model.venue.type !== "afd" ) return rejection("unexpectedVenue");
 
-		const targetPageResults = this.getPageResultsToTag("merge").filter(
+		const targetPageResults = this.getPageResultsBeingMerged().filter(
 			pageResult => pageResult.hasTargetPage(page.title)
 		);
 		if ( !targetPageResults.length ) {
@@ -199,7 +216,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		// Filter out targets which are also nominated pages
 		const mergersToNotNominatedPages = mergers.filter(merger => !merger.isNominatedPage);
 		const afdMergePageResults = this.model.venue.type === "afd"
-			? this.getPageResultsToTag("merge")
+			? this.getPageResultsBeingMerged()
 			: [];
 		const beingMergedFromTargets = uniqueArray(
 			afdMergePageResults.map(pageResult =>

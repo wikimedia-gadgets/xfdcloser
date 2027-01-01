@@ -4,7 +4,6 @@ import { $, mw } from "../globals";
 import API from "../xfdcloser-src/api";
 import AddMergeTemplates from "../xfdcloser-src/Controllers/Tasks/AddMergeTemplates";
 import AddOldXfd from "../xfdcloser-src/Controllers/Tasks/AddOldXfd";
-import MainWindowController from "../xfdcloser-src/Controllers/MainWindowController";
 import MainWindowModel from "../xfdcloser-src/Models/MainWindowModel";
 import Discussion from "../xfdcloser-src/Models/Discussion";
 import { getRedirectReason } from "../xfdcloser-src/Models/RedirectList";
@@ -151,6 +150,45 @@ describe("Merging nominated pages that are redirects", function() {
 		});
 	});
 
+	it("only tags the target's talk page if the nominated page has already been merged", async function() {
+		wiki["Source page"] = "#REDIRECT [[Target page]]\n\n{{R from merge}}";
+		const { edits } = await runTask(AddMergeTemplates, "AddMergeTemplates");
+		assert.deepStrictEqual(edits, {
+			"Talk:Target page": { prependtext: `{{Afd-merge from|Source page|discussion=Source page|date=${today}}}\n`, summary }
+		});
+	});
+
+	it("only lists the pages that haven't been merged yet in the target's {{Being merged from}} templates", async function() {
+		wiki["Source page"] = "#REDIRECT [[Target page]]\n\n{{R from merge}}";
+		wiki["Other page"] = "Other article";
+		model.discussion.pages.push(mw.Title.newFromText("Other page"));
+		mw.Title.exist.set("Other_page", true);
+		const { edits } = await runTask(AddMergeTemplates, "AddMergeTemplates");
+		assert.deepStrictEqual(edits["Target page"], {
+			prependtext: "{{Being merged from|Other page|discussion=Source page|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+			summary
+		});
+		assert.deepStrictEqual(edits["Talk:Target page"], {
+			prependtext: `{{Afd-merge from|Source page|discussion=Source page|date=${today}}}\n{{Afd-merge from|Other page|discussion=Source page|date=${today}}}\n`,
+			summary
+		});
+	});
+
+	it("tags the target of a moved page and of a redirect with neither template", async function() {
+		wiki["Sauce page"] = "Article";
+		const getTargetEdit = async () => (await runTask(AddMergeTemplates, "AddMergeTemplates")).edits["Target page"];
+		wiki["Source page"] = "#REDIRECT [[Sauce page]]\n\n{{R from move}}";
+		assert.deepStrictEqual(await getTargetEdit(), {
+			prependtext: "{{Being merged from|Sauce page|discussion=Source page|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+			summary
+		});
+		wiki["Source page"] = "#REDIRECT [[Sauce page]]";
+		assert.deepStrictEqual(await getTargetEdit(), {
+			prependtext: "{{Being merged from|Source page|discussion=Source page|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
+			summary
+		});
+	});
+
 	it("tags the new title of a moved page", async function() {
 		wiki["Source page"] = "#REDIRECT [[Sauce page]]\n\n{{R from move}}";
 		wiki["Sauce page"] = "Article";
@@ -193,6 +231,17 @@ describe("Merging nominated pages that are redirects", function() {
 		});
 	});
 
+	it("tags the talk page of a moved page's new title if the old talk page isn't a redirect", async function() {
+		wiki["Source page"] = "#REDIRECT [[Sauce page]]\n\n{{R from move}}";
+		wiki["Sauce page"] = "Article";
+		wiki["Talk:Sauce page"] = "New discussion";
+		assert.deepStrictEqual(await runTask(AddOldXfd, "AddOldXfd"), {
+			edits: { "Talk:Sauce page": { section: "0", summary: oldXfdSummary, text: `${oldXfdBanner}\nNew discussion`, redirect: false } },
+			errors: [],
+			warnings: []
+		});
+	});
+
 	[
 		["isn't a redirect", "Article"],
 		["has already been merged", "#REDIRECT [[Target page]]\n\n{{R from merge}}"],
@@ -219,20 +268,5 @@ describe("Merging nominated pages that are redirects", function() {
 		makeModel("merge", Venue.Mfd());
 		wiki["Source page"] = "#REDIRECT [[Sauce page]]";
 		assert.deepStrictEqual(await model.sanityChecks.getRedirections(), [{ from: "Source page", to: "Sauce page" }]);
-	});
-
-	it("only says that actions apply to the target page if they do", function() {
-		const makeWarning = redirections => MainWindowController.prototype.makeRedirectionWarning.call(MainWindowController.prototype, redirections);
-		const moved = { from: "A", to: "B", reason: "move" };
-		const unknown = { from: "C", to: "D", reason: "unknown" };
-		assert.strictEqual(
-			makeWarning([moved]),
-			`Actions will be applied to this redirect's <strong>target page</strong>. To use the nominated page instead, undo the redirection before continuing.<ul><li>${link("A")} → ${link("B")}</li></ul>`
-		);
-		assert.strictEqual(
-			makeWarning([unknown]),
-			`This redirect isn't tagged with {{R from move}}, so its target page <strong>won't</strong> be treated as the nominated page.<ul><li>${link("C")} → ${link("D")}</li></ul>`
-		);
-		assert.strictEqual(makeWarning([moved, unknown]), makeWarning([moved]) + makeWarning([unknown]));
 	});
 });

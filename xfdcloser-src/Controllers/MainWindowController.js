@@ -1,7 +1,6 @@
 import { $, OO } from "../../globals";
 import { rejection, makeLink } from "../util";
 import * as prefs from "../prefs";
-import { isFollowed } from "../Models/RedirectList";
 // <nowiki>
 
 //const getElementHeight = element => element && $(element).outerHeight(true);
@@ -53,31 +52,6 @@ class MainWindowController {
 			code => rejection(new OO.ui.Error(`Could not check whether the nominated pages are redirects (${code || "unknown"} error).`))
 		);
 	}
-	/**
-	 * @param {Object[]} redirections see RedirectList constructor
-	 * @returns {String} HTML
-	 */
-	makeRedirectionWarning(redirections) {
-		const followed = redirections.filter(isFollowed);
-		const notFollowed = redirections.filter(redirection => !isFollowed(redirection));
-		const followedExplanation = `Actions will be applied to ${followed.length === 1
-			? "this redirect's <strong>target page</strong>"
-			: "these redirects' <strong>target pages</strong>"
-		}. To use the nominated ${followed.length === 1
-			? "page" : "pages"
-		} instead, undo the redirection before continuing.`;
-		const notFollowedExplanation = notFollowed.length === 1
-			? "This redirect isn't tagged with {{R from move}}, so its target page <strong>won't</strong> be treated as the nominated page."
-			: "These redirects aren't tagged with {{R from move}}, so their target pages <strong>won't</strong> be treated as the nominated pages.";
-		return (followed.length ? followedExplanation + this.makeRedirectionList(followed) : "") +
-			(notFollowed.length ? notFollowedExplanation + this.makeRedirectionList(notFollowed) : "");
-	}
-	makeRedirectionList(redirections) {
-		const listItems = redirections
-			.map(redirect => `<li>${makeLink(redirect.from)} → ${makeLink(redirect.to)}</li>`)
-			.join("");
-		return `<ul>${listItems}</ul>`;
-	}
 	getActionProcess(action) {
 		this.window.setErrorsLabels();
 		if ( action !== "save" ) {
@@ -102,14 +76,25 @@ class MainWindowController {
 					if ( !this.model.sanityChecks.showRedirections ) {
 						return 0;
 					}
-					return this.getRedirections().then(redirections => {
+					return this.getRedirections().then(allRedirections => {
 						this.model.sanityChecks.setShowRedirections(false);
+						// Pages being merged at AFD have a reason. The tasks show more specific messages for them.
+						const redirections = allRedirections.filter(redirection => !redirection.reason);
 						if ( !redirections.length ) {
 							return 0;
 						}
 						this.window.setErrorsLabels({title:"Redirection warning", dismiss:"Cancel"});
+						const explanation = `Actions will be applied to ${redirections.length === 1
+							? "this redirect's <strong>target page</strong>"
+							: "these redirects' <strong>target pages</strong>"
+						}. To use the nominated ${redirections.length === 1
+							? "page" : "pages"
+						} instead, undo the redirection before continuing.`;
+						const listItems = redirections
+							.map(redirect => `<li>${makeLink(redirect.from)} → ${makeLink(redirect.to)}</li>`)
+							.join("");
 						return rejection(new OO.ui.Error(
-							$(`<div>${this.makeRedirectionWarning(redirections)}</div>`),
+							$(`<div>${explanation}<ul>${listItems}</ul></div>`),
 							{ warning: true }
 						));
 					});

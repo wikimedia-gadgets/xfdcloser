@@ -111,4 +111,30 @@ describe("MainWindowController: saving when nominated pages are redirects", func
 		);
 		assert.strictEqual(resolvedPagesWhenTasksStarted, null);
 	});
+
+	const respondWithRedirect = respondLater({
+		query: {
+			redirects: [{ from: "Old name", to: "New name" }],
+			pages: [{ title: "Old name", revisions: [{ slots: { main: { content: "#REDIRECT [[New name]]" } } }] }]
+		}
+	});
+
+	it("shows the redirection warning if the result isn't merge", async function() {
+		model.sanityChecks.setShowRedirections(true);
+		API.get = respondWithRedirect;
+		await assert.rejects(
+			async () => controller.getActionProcess("save").execute(),
+			error => error instanceof MockError && error.message.text().startsWith("Actions will be applied to this redirect's target page.")
+		);
+		assert.strictEqual(resolvedPagesWhenTasksStarted, null);
+	});
+
+	it("doesn't show the redirection warning for pages being merged at AFD", async function() {
+		model.result.singleModeResult.setSelectedResultName("merge");
+		model.result.singleModeResult.setTargetPageName("Target page");
+		model.sanityChecks.setShowRedirections(true);
+		API.get = respondWithRedirect;
+		await controller.getActionProcess("save").execute();
+		assert.notStrictEqual(resolvedPagesWhenTasksStarted, null);
+	});
 });

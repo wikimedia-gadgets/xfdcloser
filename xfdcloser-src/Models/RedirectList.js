@@ -23,7 +23,7 @@ export function getRedirectReason(wikitext) {
  * @param {Object} redirection see RedirectList constructor
  * @returns {boolean} actions should be applied to the redirect's target instead of the redirect
  */
-export function isFollowed(redirection) {
+function isFollowed(redirection) {
 	return !redirection.reason || redirection.reason === "move";
 }
 
