@@ -126,7 +126,7 @@ describe("AddBeingDeleted", function() {
 			transformed,
 			{
 				text: "blah blah blah",
-				summary: "[[WP:TFD/discussionPageName#Foo and bar]] closed as merge"
+				summary: "[[WP:TFD/discussionPageName#Foo and bar]] closed as merge into [[Template:Foo]]"
 			}
 		);
 	});

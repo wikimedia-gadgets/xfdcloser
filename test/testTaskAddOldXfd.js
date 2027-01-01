@@ -74,7 +74,7 @@ describe("AddBeingDeleted", function() {
 			options
 		});
 		task = new AddOldXfd(model, widgets);
-		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge";
+		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge into [[Template:Qux]]";
 	});
 	it("beforeEach is ok", function() {
 		assert.ok(true);
