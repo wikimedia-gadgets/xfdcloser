@@ -1,6 +1,6 @@
 import { $, mw, OO } from "../../../globals";
 import TaskItemController from "../TaskItemController";
-import { rejection, dmyDateString, dateFromUserInput, uppercaseFirst, ymdDateString } from "../../util";
+import { rejection, dmyDateString, dateFromUserInput, uppercaseFirst, ymdDateString, makeLink } from "../../util";
 import Template from "../../Template";
 // <nowiki>
 
@@ -146,6 +146,28 @@ export default class AddOldXfdTask extends TaskItemController {
 	}
 
 	/**
+	 * @param {String} talkPageName
+	 * @returns {Boolean} talk page belongs to a page being merged at AFD
+	 */
+	isAfdMergeTalkPage(talkPageName) {
+		return this.model.venue.type === "afd" && this.model.getPageResults("merge").some(
+			pageResult => this.model.discussion.redirects.resolveOneTalk(pageResult.pageName) === talkPageName
+		);
+	}
+
+	/**
+	 * @param {String} talkPageName name of the talk page that was tagged
+	 */
+	warnIfNominatedTalkPageWasRedirect(talkPageName) {
+		const pageName = mw.Title.newFromText(talkPageName).getSubjectPage().getPrefixedText();
+		const redirection = this.model.discussion.redirects.getMergeSource(pageName);
+		if ( redirection && redirection.isTalkPageRedirect ) {
+			const nominatedTalkPageName = mw.Title.newFromText(redirection.from).getTalkPage().getPrefixedText();
+			this.model.addWarning(`The ${makeLink(nominatedTalkPageName, "talk page of the nominated article")} is currently a redirect. The template has been placed at the talk page of the renamed article.`);
+		}
+	}
+
+	/**
 	 * Function to transform an API page object into edit parameters.
 	 * @param {Object} page simplified API page object
 	 * @returns {Object} API edit parameters
@@ -168,6 +190,8 @@ export default class AddOldXfdTask extends TaskItemController {
 		
 		// Required edit params vary based on talk page redirect status and venue
 		switch(true) {
+		case page.redirect && this.isAfdMergeTalkPage(page.title):
+			return rejection("talkPageIsRedirect");
 		case page.redirect && this.model.venue.type === "rfd":
 			// Redirect at RfD: ask what to to do
 			return OO.ui.confirm(`"${page.title}" is currently a redirect. Okay to replace with Old RFD template?`)
@@ -219,7 +243,10 @@ export default class AddOldXfdTask extends TaskItemController {
 				rvsection: "0",
 			},
 			page => this.transform(page),
-			() => this.model.trackStep(),
+			data => {
+				this.model.trackStep();
+				this.warnIfNominatedTalkPageWasRedirect(data.edit.title);
+			},
 			(code, error, title) => this.handlePageError(code, error, title)
 		).catch(
 			(errortype, code, error) => this.handleOverallError(errortype, code, error)

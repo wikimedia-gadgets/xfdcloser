@@ -76,8 +76,10 @@ class MainWindowController {
 					if ( !this.model.sanityChecks.showRedirections ) {
 						return 0;
 					}
-					return this.getRedirections().then(redirections => {
+					return this.getRedirections().then(allRedirections => {
 						this.model.sanityChecks.setShowRedirections(false);
+						// Pages being merged at AFD have a reason. The tasks show more specific messages for them.
+						const redirections = allRedirections.filter(redirection => !redirection.reason);
 						if ( !redirections.length ) {
 							return 0;
 						}

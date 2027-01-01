@@ -1,4 +1,31 @@
 import { mw } from "../../globals";
+import Template from "../Template";
+import { redirectFromMergeTemplates, redirectFromMoveTemplates } from "../data";
+
+/**
+ * @param {string} wikitext Wikitext of a redirect page
+ * @returns {string} "merge" if tagged with {{R from merge}}, "move" if tagged with {{R from move}}, or "unknown". Merge has priority.
+ */
+export function getRedirectReason(wikitext) {
+	const templateNames = Template.parseTemplates(wikitext, true).map(
+		template => template.name.replace(/^template:/i, "").replace(/_/g, " ").trim().toLowerCase()
+	);
+	if ( templateNames.some(name => redirectFromMergeTemplates.includes(name)) ) {
+		return "merge";
+	}
+	if ( templateNames.some(name => redirectFromMoveTemplates.includes(name)) ) {
+		return "move";
+	}
+	return "unknown";
+}
+
+/**
+ * @param {Object} redirection see RedirectList constructor
+ * @returns {boolean} actions should be applied to the redirect's target instead of the redirect
+ */
+function isFollowed(redirection) {
+	return !redirection.reason || redirection.reason === "move";
+}
 
 // Class for storing a list of redirects for a discussion, and for resolving redirects to their target
 export default class RedirectList {
@@ -7,13 +34,25 @@ export default class RedirectList {
 	 * @param {Object[]} redirections List of redirections (plain objects with `from` and `to` keys for page names)
 	 *  @param {string} redirections[].from Name of page that has been redirected
 	 *  @param {string} redirections[].to Name of page that is the redirect target
+	 *  @param {string} [redirections[].reason] "merge", "move" or "unknown" (see getRedirectReason). Only set for pages being merged at AFD. If it isn't "move", the redirect isn't resolved to its target.
+	 *  @param {boolean} [redirections[].isTalkPageRedirect] The talk page of the redirected page is also a redirect. Only set for pages moved during an AFD that are being merged.
 	 */
 	constructor(redirections) {
-		// List of redirects, which are plain objects with `from` and `to` keys for page names
-		this.list = Array.isArray(redirections) ? redirections : [];
-		this.list.forEach(redirection => {
-			mw.Title.exist.set(mw.Title.newFromText(redirection.to).getPrefixedDb(), true);
+		const allRedirections = Array.isArray(redirections) ? redirections : [];
+		// List of redirects to resolve, which are plain objects with `from` and `to` keys for page names
+		this.list = allRedirections.filter(isFollowed);
+		this.mergeSources = allRedirections.filter(redirection => redirection.reason);
+		allRedirections.forEach(redirection => {
+			mw.Title.exist.set([redirection.from, redirection.to].map(pageName => mw.Title.newFromText(pageName).getPrefixedDb()), true);
 		});
+	}
+
+	/**
+	 * @param {string} resolvedPageName
+	 * @returns {Object|undefined} redirection of a page being merged at AFD, if the page was nominated under a name which is now a redirect
+	 */
+	getMergeSource(resolvedPageName) {
+		return this.mergeSources.find(redirection => this.resolveOne(redirection.from) === resolvedPageName);
 	}
 
 	/**

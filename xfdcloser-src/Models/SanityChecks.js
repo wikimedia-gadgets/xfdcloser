@@ -1,6 +1,7 @@
 import { $, mw, OO } from "../../globals";
 import { uniqueArray, makeLink } from "../util";
 import API from "../api";
+import { getRedirectReason } from "./RedirectList";
 // <nowiki>
 
 class SanityChecks {
@@ -128,7 +129,7 @@ class SanityChecks {
 	/**
 	 * @param {Object} options
 	 *  @param {boolean} options.setExistences Set existence of pages (after resolving redirects), and their talk pages if applicable
-	 * @returns {Promise<Object<string,string>[]>} {from, to}[]
+	 * @returns {Promise<Object[]>} {from, to}[], with extra details for pages being merged at AFD (see RedirectList constructor)
 	 */
 	getRedirections(options) {
 		if ( this.discussion.venue.expectRedirects ) {
@@ -152,6 +153,82 @@ class SanityChecks {
 					}
 				});
 			return response && response.query && response.query.redirects || [];
+		}).then(redirections => this.addMergeSourceDetails(redirections));
+	}
+
+	/**
+	 * For pages being merged at AFD, find out why they are redirects, because only moved pages should be resolved to their target.
+	 * @param {Object[]} redirections {from, to}[]
+	 * @returns {Object[]|Promise<Object[]>} redirections, see RedirectList constructor
+	 */
+	addMergeSourceDetails(redirections) {
+		const mergeSourceNames = this.discussion.venue.type === "afd"
+			? this.result.getResultsByPage()
+				.filter(pageResult => pageResult.selectedResultName === "merge")
+				.map(pageResult => pageResult.pageName)
+			: [];
+		const redirectedNames = redirections
+			.map(redirection => redirection.from)
+			.filter(pageName => mergeSourceNames.includes(pageName));
+		if ( !redirectedNames.length ) {
+			return redirections;
+		}
+		return this.getRedirectReasons(redirectedNames).then(reasons => {
+			const movedNames = redirectedNames.filter(pageName => reasons[pageName] === "move");
+			return this.getNamesWithRedirectedTalkPage(movedNames).then(namesWithRedirectedTalkPage =>
+				redirections.map(redirection => reasons[redirection.from]
+					? {
+						...redirection,
+						reason: reasons[redirection.from],
+						isTalkPageRedirect: namesWithRedirectedTalkPage.includes(redirection.from)
+					}
+					: redirection
+				)
+			);
+		});
+	}
+
+	/**
+	 * @param {String[]} pageNames names of redirects
+	 * @returns {Promise<Object<string,string>>} reason for each page name, see getRedirectReason
+	 */
+	getRedirectReasons(pageNames) {
+		return API.get({
+			action: "query",
+			titles: pageNames,
+			prop: "revisions",
+			rvprop: "content",
+			rvslots: "main",
+			format: "json",
+			formatversion: "2"
+		}).then(response => {
+			const reasons = {};
+			response.query.pages.forEach(page => {
+				reasons[page.title] = getRedirectReason(page.revisions && page.revisions[0].slots.main.content);
+			});
+			return reasons;
+		});
+	}
+
+	/**
+	 * @param {String[]} pageNames
+	 * @returns {Promise<String[]>} names of the pages whose talk page is a redirect
+	 */
+	getNamesWithRedirectedTalkPage(pageNames) {
+		if ( !pageNames.length ) {
+			return $.Deferred().resolve([]);
+		}
+		return API.get({
+			action: "query",
+			titles: pageNames.map(pageName => mw.Title.newFromText(pageName).getTalkPage().getPrefixedText()),
+			prop: "info",
+			format: "json",
+			formatversion: "2"
+		}).then(response => {
+			const redirectedTalkPages = response.query.pages.filter(page => page.redirect).map(page => page.title);
+			return pageNames.filter(
+				pageName => redirectedTalkPages.includes(mw.Title.newFromText(pageName).getTalkPage().getPrefixedText())
+			);
 		});
 	}
 

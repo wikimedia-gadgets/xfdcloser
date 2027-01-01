@@ -181,7 +181,7 @@ Lorem impsum`
 			editWithRetry(titles, getParams, transform, onSuccess) {
 				titles.forEach(title => {
 					edits.push({title, params: transform({title, content: "Existing content", revisions: [{revid: 10}]})});
-					onSuccess();
+					onSuccess({edit: {title}});
 				});
 				return $.Deferred().resolve();
 			}
@@ -267,7 +267,7 @@ Lorem impsum`
 					return $.when(...titles.map(title =>
 						$.when(transform({title, content: `${nominationTemplate}Lorem ipsum`, revisions: [{revid: 10}]})).then(params => {
 							edits[title] = [...(edits[title] || []), params];
-							onSuccess();
+							onSuccess({edit: {title}});
 						})
 					));
 				}

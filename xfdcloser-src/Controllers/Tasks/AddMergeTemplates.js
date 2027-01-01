@@ -1,7 +1,7 @@
 import { $, mw } from "../../../globals";
 import TaskItemController from "../TaskItemController";
 import RemoveNomTemplates from "./RemoveNomTemplates";
-import { rejection, dmyDateString, uniqueArray } from "../../util";
+import { rejection, dmyDateString, uniqueArray, makeLink } from "../../util";
 // <nowiki>
 
 /**
@@ -67,6 +67,23 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 	}
 
 	/**
+	 * @param {ResultItem} pageResult
+	 * @returns {Boolean} nominated page is a redirect tagged with {{R from merge}}
+	 */
+	isAlreadyMerged(pageResult) {
+		const { redirects } = this.model.discussion;
+		const redirection = redirects.getMergeSource(redirects.resolveOne(pageResult.pageName));
+		return !!redirection && redirection.reason === "merge";
+	}
+
+	/**
+	 * @returns {ResultItem[]} page results that need {{Being merged from}} on their target. Pages that have already been merged don't need it.
+	 */
+	getPageResultsBeingMerged() {
+		return this.getPageResultsToTag("merge").filter(pageResult => !this.isAlreadyMerged(pageResult));
+	}
+
+	/**
 	 * @returns {Merger[]} mergers, excluding redundant merges of pages into themselves
 	 */
 	getMergers() {
@@ -125,7 +142,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( this.model.aborted ) return rejection("aborted");
 		if ( this.model.venue.type !== "afd" ) return rejection("unexpectedVenue");
 
-		const targetPageResults = this.getPageResultsToTag("merge").filter(
+		const targetPageResults = this.getPageResultsBeingMerged().filter(
 			pageResult => pageResult.hasTargetPage(page.title)
 		);
 		if ( !targetPageResults.length ) {
@@ -160,6 +177,10 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		if ( !merger ) {
 			return rejection("unexpectedTitle");
 		}
+		const redirection = this.model.discussion.redirects.getMergeSource(page.title);
+		if ( redirection && redirection.reason === "merge" ) {
+			return rejection("redirectFromMerge");
+		}
 		return RemoveNomTemplates.transform(this, page, merger.mergeToTemplate);
 	}
 
@@ -172,6 +193,20 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		);
 	}
 
+	/**
+	 * @param {String} pageName name of the page that was edited
+	 */
+	warnIfNominatedPageWasRedirect(pageName) {
+		const redirection = this.model.discussion.redirects.getMergeSource(pageName);
+		const hasMergeToTemplate = this.getMergers().some(merger => merger.from.includes(pageName));
+		if ( !redirection || !hasMergeToTemplate ) return;
+		if ( redirection.reason === "move" ) {
+			this.model.addWarning(`Nominated page ${makeLink(redirection.from)} is currently a redirect tagged with {{${makeLink("Template:R from move", "R from move")}}}, so the article has likely been renamed during the discussion. The template has been placed at the new title.`);
+		} else {
+			this.model.addWarning(`Nominated article ${makeLink(redirection.from)} has been tagged, but it is currently a redirect.`);
+		}
+	}
+
 	doTask() {
 		const mergers = this.getMergers();
 		if ( this.model.getPageResults().length === 0 ) {
@@ -181,7 +216,7 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 		// Filter out targets which are also nominated pages
 		const mergersToNotNominatedPages = mergers.filter(merger => !merger.isNominatedPage);
 		const afdMergePageResults = this.model.venue.type === "afd"
-			? this.getPageResultsToTag("merge")
+			? this.getPageResultsBeingMerged()
 			: [];
 		const beingMergedFromTargets = uniqueArray(
 			afdMergePageResults.map(pageResult =>
@@ -231,7 +266,10 @@ export default class AddMergeTemplatesTask extends TaskItemController {
 			this.model.getResolvedPageNames(),
 			{rvprop: "ids|content|timestamp"},
 			page => this.transformNominatedPageRevision(page),
-			() => this.model.trackStep(),
+			data => {
+				this.model.trackStep();
+				this.warnIfNominatedPageWasRedirect(data.edit.title);
+			},
 			(code, error, title) => this.handlePageError(code, error, title)
 		).catch( (errortype, code, error) => {
 			if ( errortype === "read" ) {
