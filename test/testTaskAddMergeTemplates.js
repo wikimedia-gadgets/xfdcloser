@@ -75,7 +75,7 @@ describe("AddMergeTemplates", function() {
 		}
 		assert.deepStrictEqual(transformed, {
 			text: `{{Afd-merge to|Qux|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem impsum`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformNominatedPage replaces nomination template with mergeTo template", function() {
@@ -93,7 +93,7 @@ Lorem impsum`
 		}
 		assert.deepStrictEqual(transformed, {
 			text: `{{Afd-merge to|Qux|discussion=discussionName|date=${dmyDateString(dateNow)}}}\nLorem impsum`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformNominatedPage does not edit unexpected page", function() {
@@ -137,7 +137,7 @@ Lorem impsum`
 		}
 		assert.deepStrictEqual(transformed, {
 			prependtext: `{{Afd-merge from|Foo|discussion=discussionName|date=${dmyDateString(dateNow)}}}\n{{Afd-merge from|Bar|discussion=discussionName|date=${dmyDateString(dateNow)}}}\n`,
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 	it("transformTargetTalk does not edit unexpected target page", function() {
@@ -163,7 +163,7 @@ Lorem impsum`
 		assert.deepStrictEqual(transformed, {
 			prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n" +
 				"{{Being merged from|Bar|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge"
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Qux]]"
 		});
 	});
 
@@ -227,7 +227,7 @@ Lorem impsum`
 		assert.deepStrictEqual(transformed, {
 			prependtext: "{{Being merged from|Foo|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n" +
 				"{{Being merged from|Bar|discussion=discussionName|date={{subst:CURRENTMONTHNAME}} {{subst:CURRENTYEAR}}}}\n",
-			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as soft merge"
+			summary: "[[Wikipedia:Articles for deletion/discussionName]] closed as soft merge into [[Qux]]"
 		});
 	});
 
@@ -258,7 +258,6 @@ Lorem impsum`
 <!-- Once discussion is closed, please place on talk page: {{Old AfD multi|page=Foo|date=17 June 2020|result='''keep'''}} -->
 <!-- End of AfD message, feel free to edit beyond this point -->
 `;
-		const summary = "[[Wikipedia:Articles for deletion/discussionName]] closed as merge";
 		let edits;
 		beforeEach(function() {
 			edits = {};
@@ -278,6 +277,7 @@ Lorem impsum`
 			discussion.pages = [mw.Title.newFromText("Foo")];
 			model.pageNames = ["Foo"];
 			result.singleModeResult.setTargetPageName("Foo");
+			const summary = "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Foo]]";
 			return task.doTask().then(() => {
 				assert.deepStrictEqual(edits, {
 					"Foo": [
@@ -305,6 +305,7 @@ Lorem impsum`
 		});
 		it("doesn't list the target as one of its own sources if another page is merged into it", function() {
 			result.singleModeResult.setTargetPageName("Bar");
+			const summary = "[[Wikipedia:Articles for deletion/discussionName]] closed as merge into [[Bar]]";
 			return task.doTask().then(() => {
 				assert.deepStrictEqual(edits, {
 					"Bar": [

@@ -239,6 +239,14 @@ class Result {
 		return this.getFormattedTarget({prepend: ` ${this.singleModeResult.targetPreposition} `});
 	}
 
+	/**
+	 * AFD only
+	 * @inheritdoc getFormattedTargetWithPreposition
+	 */
+	getAfdTargetWithPreposition() {
+		return this.discussion.venue.type === "afd" ? this.getFormattedTargetWithPreposition() : "";
+	}
+
 	getResultsByPage() {
 		return this.isMultimode
 			? this.multimodeResults.getItems()
