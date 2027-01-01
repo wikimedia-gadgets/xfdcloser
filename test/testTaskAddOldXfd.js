@@ -74,7 +74,7 @@ describe("AddBeingDeleted", function() {
 			options
 		});
 		task = new AddOldXfd(model, widgets);
-		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge";
+		summary = "[[Wikipedia:Templates for discussion/2020 March 18#Foo and bar]] closed as merge into [[Template:Qux]]";
 	});
 	it("beforeEach is ok", function() {
 		assert.ok(true);
@@ -197,5 +197,49 @@ describe("AddBeingDeleted", function() {
 			"{{Old XfD multi |date1=18 June 2019 |result1='''Keep''' |page1=A$$AP"+
 				" |date2=18 March 2020 |result2='''Merge''' |page2=Wikipedia:Templates for discussion/2020 March 18#Foo and bar}}"
 		);
+	});
+});
+
+describe("AddOldXfd: target of the result", function() {
+	const makeTask = (venue, resultName, target) => {
+		const discussion = new Discussion({
+			id: "id",
+			venue,
+			pages: [mw.Title.newFromText("Foo")],
+			discussionPageName: `${venue.subpagePath}Foo`,
+			sectionHeader: "Foo",
+			sectionNumber: 1,
+			firstCommentDate: new Date("2020-03-18T12:22Z"),
+			isRelisted: false,
+			userIsSysop: true
+		});
+		discussion.nominationDate = discussion.firstCommentDate;
+		const result = new Result({ discussion, type: "close", userIsSysop: true });
+		result.singleModeResult.setSelectedResultName(resultName);
+		result.singleModeResult.setTargetPageName(target || "");
+		result.singleModeResult.setCustomResultText("moved to draftspace");
+		const options = new Options({ result, venue, userIsSysop: true });
+		return new AddOldXfd(new TaskItem({ taskName: "foo", relaventPageNames: ["Foo"], discussion, result, options }), widgets);
+	};
+	[
+		["merge", "{{Old XfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum"],
+		["redirect", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' |page=Foo}}\nLorem ipsum"]
+	].forEach(([resultName, expected]) => {
+		it(`isn't added to the AFD banner for ${resultName}`, function() {
+			assert.strictEqual(makeTask(Venue.Afd(), resultName, "Bar").makeNewWikitext("Lorem ipsum", "Talk:Foo"), expected);
+		});
+	});
+	[
+		["merge", "bar", "closed as merge into [[Bar]]"],
+		["redirect", "Bar#Section", "closed as redirect to [[Bar#Section]]"],
+		["redirect", "Category:Bar", "closed as redirect to [[:Category:Bar]]"],
+		["keep", "", "closed as keep"]
+	].forEach(([resultName, target, expected]) => {
+		it(`makes the edit summary for ${resultName}${target && ` with target ${target}`}`, function() {
+			assert.ok(makeTask(Venue.Afd(), resultName, target).model.getEditSummary().endsWith(expected));
+		});
+	});
+	it("doesn't repeat a custom result in the edit summary", function() {
+		assert.ok(makeTask(Venue.Afd(), "custom").model.getEditSummary().endsWith("closed as moved to draftspace"));
 	});
 });

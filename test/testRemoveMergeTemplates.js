@@ -51,7 +51,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 				redirects: {resolveOne: pageName => pageName},
 				pages: ["Foo", "Bar", "Missing"]
 			},
-			result: {getResultText: () => "merge", getResultsByPage: () => model.getPageResults()},
+			result: {getResultText: () => "merge", getFormattedTargetWithPreposition: () => "", getResultsByPage: () => model.getPageResults()},
 			steps: { completed: 0, skipped: 0, failed: 0 },
 			errors: [],
 			warnings: [],
