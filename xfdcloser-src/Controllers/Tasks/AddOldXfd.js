@@ -134,7 +134,7 @@ export default class AddOldXfdTask extends TaskItemController {
 			? this.model.discussion.discussionSubpageName
 			: this.model.discussion.discussionPageLink;
 			
-		oldafdmulti += ` |date${currentCount}=${dmyDateString(this.model.discussion.nominationDate)} |result${currentCount}='''${currentResult}''' |page${currentCount}=${page}}}`;
+		oldafdmulti += ` |date${currentCount}=${dmyDateString(this.model.discussion.nominationDate)} |result${currentCount}='''${currentResult}'''${this.model.result.getReverseMergeText()} |page${currentCount}=${page}}}`;
 
 		if ( oldAfdTemplate ) {
 			// Override the existing oldafdmulti

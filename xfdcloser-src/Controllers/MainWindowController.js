@@ -52,13 +52,43 @@ class MainWindowController {
 			code => rejection(new OO.ui.Error(`Could not check whether the nominated pages are redirects (${code || "unknown"} error).`))
 		);
 	}
+	/**
+	 * Check the pages to merge from in a reverse merge
+	 * @returns {Promise<Object<string,string>[]>} {from, to}[] for the pages that are redirects, or rejected with errors or warnings that the window can display
+	 */
+	checkMergeSources() {
+		const { sanityChecks } = this.model;
+		return sanityChecks.checkMergeSources().then(
+			({errors, warnings, redirections}) => {
+				if ( errors.length ) {
+					this.window.setErrorsLabels({title:"Can't close as reverse merge", dismiss:"Back"});
+					return rejection(errors.map(message => new OO.ui.Error(
+						$(`<div>${message}</div>`),
+						{ recoverable: false }
+					)));
+				}
+				if ( warnings.length && sanityChecks.showMergeSourceWarnings ) {
+					sanityChecks.setShowMergeSourceWarnings(false);
+					this.window.setErrorsLabels({title:"Warning", dismiss:"Cancel"});
+					return rejection(warnings.map(message => new OO.ui.Error(
+						$(`<div>${message}</div>`),
+						{ warning: true }
+					)));
+				}
+				return redirections;
+			},
+			code => rejection(new OO.ui.Error(`Could not check the pages to merge from (${code || "unknown"} error).`))
+		);
+	}
 	getActionProcess(action) {
 		this.window.setErrorsLabels();
 		if ( action !== "save" ) {
 			this.model.sanityChecks.setShowWarnings(true);
 			this.model.sanityChecks.setShowRedirections(true);
+			this.model.sanityChecks.setShowMergeSourceWarnings(true);
 		}
 		if ( action === "save" ) {
+			let mergeSourceRedirections = [];
 			return new OO.ui.Process()
 				.next(() => { // Sanity warnings
 					const sanityWarnings = this.model.sanityChecks.showWarnings && this.model.sanityChecks.getWarnings();
@@ -72,6 +102,9 @@ class MainWindowController {
 					}
 					return 0;
 				})
+				.next(() => this.checkMergeSources().then(redirections => {
+					mergeSourceRedirections = redirections;
+				}))
 				.next(() => { // Redirection warnings
 					if ( !this.model.sanityChecks.showRedirections ) {
 						return 0;
@@ -102,7 +135,7 @@ class MainWindowController {
 						return 0;
 					}
 					return this.getRedirections({setExistences: true}).then(redirections => {
-						this.model.discussion.setRedirects(redirections);
+						this.model.discussion.setRedirects([...redirections, ...mergeSourceRedirections]);
 					});
 				})
 				.next(() => {

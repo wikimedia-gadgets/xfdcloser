@@ -5,6 +5,9 @@ import { uniqueArray } from "../util";
 // Value for indtertimate progress per https://doc.wikimedia.org/oojs-ui/master/js/#!/api/OO.ui.ProgressBarWidget
 const indeterminateProgress = false;
 
+// MediaWiki cuts off edit summaries that are longer than this
+const maxEditSummaryLength = 500;
+
 class TaskItem {
 	/**
 	 * 
@@ -124,12 +127,14 @@ class TaskItem {
 			return prefix.trim();
 		}
 
-		const main = options.short
+		if ( options.short ) {
 			// Deleting talk pages using CSD G8
-			? `[[${link}]]`
-			// Closing XFDs
-			: `[[${link}]] closed as ${this.result.getResultText()}`;
-		return prefix + main;
+			return `${prefix}[[${link}]]`;
+		}
+
+		// Closing XFDs
+		const start = `${prefix}[[${link}]] closed as `;
+		return start + this.result.getEditSummaryText(maxEditSummaryLength - start.length);
 	}
 
 	/**
@@ -251,5 +256,6 @@ class TaskItem {
 OO.initClass( TaskItem );
 OO.mixinClass( TaskItem, OO.EventEmitter );
 
+export { maxEditSummaryLength };
 export default TaskItem;
 // </nowiki>

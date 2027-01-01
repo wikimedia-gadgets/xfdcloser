@@ -291,7 +291,7 @@ class TaskList {
 		});
 		if ( mergeActionPageResults.length ) {
 			const addMergeTask = new TaskItem({
-				taskName: "AddMergeTemplates",
+				taskName: this.result.isReverseMerge ? "AddReverseMergeTemplates" : "AddMergeTemplates",
 				relaventPageNames: mergeActionPageResults.map(result => result.pageName),
 				discussion: this.discussion,
 				result: this.result,
@@ -299,6 +299,10 @@ class TaskList {
 			});
 			if ( removeMergeTask ) {
 				addMergeTask.setPrecedingTask(removeMergeTask, "finished");
+			}
+			if ( this.result.isReverseMerge ) {
+				// Both tasks edit the nominated page's talk page
+				addMergeTask.addPrecedingTask(tasks.find(task => task.name === "AddOldXfd"), "finished");
 			}
 			tasks.push(addMergeTask);
 		}

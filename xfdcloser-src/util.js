@@ -104,6 +104,17 @@ const safeUnescape = function(text, config) {
 };
 
 /**
+ * @param {String[]} items
+ * @returns {String} e.g. "A", "A and B", or "A, B, and C"
+ */
+function joinWithAnd(items) {
+	if ( items.length <= 2 ) {
+		return items.join(" and ");
+	}
+	return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+/**
  * Formats a date object as `d Mmmm YYYY`
  * @param {Date} date 
  * @returns {string} formatted date
@@ -498,6 +509,7 @@ export {
 	encodeForUrl,
 	encodeForWikilinkFragment,
 	makeLink,
+	joinWithAnd,
 	uniqueArray,
 	safeUnescape,
 	dmyDateString,

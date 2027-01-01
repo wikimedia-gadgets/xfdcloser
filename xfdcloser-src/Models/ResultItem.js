@@ -1,10 +1,32 @@
 import { mw, OO } from "../../globals";
+import { uniqueArray, makeLink, joinWithAnd } from "../util";
 // <nowiki>
 
 function pageLinkNeedsColon(pageName) {
 	const title = mw.Title.newFromText(pageName);
 	return title && /^(File|Image|Category):.+/.test(title.getPrefixedText());
 }
+
+/**
+ * @param {String} pageName
+ * @returns {String} normalized page name, including the #fragment if there is one
+ */
+function normalizePageNameAndFragment(pageName) {
+	const title = mw.Title.newFromText(pageName);
+	const fragment = title.getFragment();
+	return `${title.getPrefixedText()}${fragment ? "#" + fragment : ""}`;
+}
+
+/**
+ * @param {String} pageName
+ * @returns {String} wikilink
+ */
+function makeWikilink(pageName) {
+	return `[[${pageLinkNeedsColon(pageName) ? ":" : ""}${normalizePageNameAndFragment(pageName)}]]`;
+}
+
+// {{Being merged from}} and {{Afd-merge from}} accept up to 20 pages
+const maxMergeSources = 20;
 
 class ResultItem {
 	/**
@@ -19,6 +41,9 @@ class ResultItem {
 	 *  @param {Boolean} [config.deleteFirstResult] 
 	 *  @param {String} [config.targetPageName] 
 	 *  @param {String} [config.customResultText] 
+	 *  @param {String} [config.nominatedPageName] name of the only nominated page. Omit if there are several, because then it isn't clear which one would be the target of a reverse merge.
+	 *  @param {Boolean} [config.reverseResult]
+	 *  @param {String[]} [config.mergeSourceInputs] what the user entered as the pages to merge from, for a reverse merge
 	 * 
 	 */
 	constructor(config) {
@@ -34,6 +59,9 @@ class ResultItem {
 		this.deleteFirstResult = config.deleteFirstResult || false;
 		this.targetPageName = config.targetPageName || "";
 		this.customResultText = config.customResultText || "";
+		this.nominatedPageName = config.nominatedPageName || "";
+		this.reverseResult = config.reverseResult || false;
+		this.mergeSourceInputs = config.mergeSourceInputs || [""];
 	}
 	
 	// Aliases
@@ -80,10 +108,64 @@ class ResultItem {
 	}
 
 	/**
+	 * @param {Boolean} showReverseResult
+	 */
+	get showReverseResult() {
+		return !!this.selectedResult && !!this.selectedResult.allowReverse && !!this.nominatedPageName;
+	}
+
+	/**
+	 * @param {Boolean} isReverseMerge other pages are merged into the nominated page
+	 */
+	get isReverseMerge() {
+		return this.showReverseResult && this.reverseResult;
+	}
+
+	/**
+	 * @param {Boolean} canAddMergeSource
+	 */
+	get canAddMergeSource() {
+		return this.mergeSourceInputs.length < maxMergeSources;
+	}
+
+	/**
+	 * @param {String[]} mergeSources pages to merge from, which may include #fragments. Empty if this isn't a reverse merge.
+	 */
+	get mergeSources() {
+		if ( !this.isReverseMerge ) return [];
+		return uniqueArray(
+			this.mergeSourceInputs.filter(ResultItem.validatePageName).map(normalizePageNameAndFragment)
+		);
+	}
+
+	/**
+	 * @param {String[]} mergeSourcePageNames pages to merge from, without #fragments. Empty if this isn't a reverse merge.
+	 */
+	get mergeSourcePageNames() {
+		return uniqueArray(
+			this.mergeSources.map(mergeSource => mw.Title.newFromText(mergeSource).getPrefixedText())
+		);
+	}
+
+	/**
+	 * @param {Boolean} isMergedFromNominatedPage nominated page was entered as a page to merge from
+	 */
+	get isMergedFromNominatedPage() {
+		return this.mergeSourcePageNames.includes(this.nominatedPageName);
+	}
+
+	/**
+	 * @param {String} mergedFromNominatedPageError HTML
+	 */
+	get mergedFromNominatedPageError() {
+		return `"${makeLink(this.nominatedPageName)}" is the nominated page, so it can't be merged from. In a reverse merge, other pages are merged <em>into</em> the nominated page. Enter a different page, or uncheck "Reverse merge" if you want to merge the nominated page into another page.`;
+	}
+
+	/**
 	 * @param {Boolean} showResultOptions
 	 */
 	get showResultOptions() {
-		return this.showSpeedyResult || this.showSoftResult || this.showDeleteFirstResult || this.showSelectivelyResult;
+		return this.showSpeedyResult || this.showSoftResult || this.showDeleteFirstResult || this.showSelectivelyResult || this.showReverseResult;
 	}
 
 	/**
@@ -94,10 +176,17 @@ class ResultItem {
 	}
 
 	/**
+	 * @param {String} resultTargetPageName target page of the result, which for a reverse merge is the nominated page
+	 */
+	get resultTargetPageName() {
+		return this.isReverseMerge ? this.nominatedPageName : this.targetPageName;
+	}
+
+	/**
 	 * @param {Boolean} targetIsValid
 	 */
 	get targetIsValid() {
-		return ResultItem.validatePageName(this.targetPageName);
+		return ResultItem.validatePageName(this.resultTargetPageName);
 	}
 
 	/**
@@ -129,7 +218,8 @@ class ResultItem {
 			( this.isDeleteFirst() && "delete and ")
 		);
 		const suffix = this.isSelectively() ? " selectively" : "";
-		return ( prefix || "" ) + this.selectedResultName + suffix;
+		const reverse = this.isReverseMerge ? "reverse " : "";
+		return ( prefix || "" ) + reverse + this.selectedResultName + suffix;
 	}
 
 	/**
@@ -153,15 +243,29 @@ class ResultItem {
 	getFormattedTarget(format) {
 		if ( !this.targetIsValid || !this.showTarget ) return "";
 		const prepend = format && format.prepend || "";
-		const title = mw.Title.newFromText(this.targetPageName);
-		const text = title.getPrefixedText();
-		const fragment = title.getFragment();
-		const raw = `${text}${fragment ? "#" + fragment : ""}`;
-		if ( format && format.raw ) {
-			return prepend + raw;
-		} else {
-			return `${prepend}[[${pageLinkNeedsColon(text) ? ":" : ""}${raw}]]`;
-		}
+		const target = format && format.raw
+			? normalizePageNameAndFragment(this.resultTargetPageName)
+			: makeWikilink(this.resultTargetPageName);
+		return prepend + target;
+	}
+
+	/**
+	 * @param {Object} [options]
+	 *  @param {Boolean} [options.shorten] only name the first page to merge from, and count the others
+	 * @returns {String} text to add after the result of a reverse merge, e.g. " [[Foo]] and [[Bar]] into [[Nominated page]]", or an empty string if this isn't a reverse merge
+	 */
+	getReverseMergeText(options) {
+		if ( !this.isReverseMerge ) return "";
+		const target = this.getFormattedTarget({prepend: " into "});
+		const links = this.mergeSources.map(makeWikilink);
+		if ( !links.length ) return target;
+		const preposition = this.isSoft() || this.isSelectively() ? "from " : "";
+		const otherPagesCount = links.length - 1;
+		const otherPages = `${otherPagesCount} other ${otherPagesCount === 1 ? "page" : "pages"}`;
+		const sources = options && options.shorten && otherPagesCount
+			? joinWithAnd([links[0], otherPages])
+			: joinWithAnd(links);
+		return ` ${preposition}${sources}${target}`;
 	}
 
 	/**
@@ -171,8 +275,20 @@ class ResultItem {
 	 */
 	hasTargetPage(pageName) {
 		if ( !this.targetIsValid || !this.showTarget ) return false;
-		const targetTitle = mw.Title.newFromText(this.targetPageName);
+		const targetTitle = mw.Title.newFromText(this.resultTargetPageName);
 		return targetTitle.getPrefixedText() === mw.Title.newFromText(pageName).getPrefixedText();
+	}
+
+	/**
+	 * Only the first page to merge from is required. Others are ignored if they are empty.
+	 * @param {Number} index
+	 * @returns {Boolean}
+	 */
+	isMergeSourceValid(index) {
+		const input = this.mergeSourceInputs[index];
+		if ( !input.trim() ) return index !== 0;
+		const title = mw.Title.newFromText(input);
+		return !!title && title.getPrefixedText() !== this.nominatedPageName;
 	}
 
 	/**
@@ -182,6 +298,7 @@ class ResultItem {
 		return (
 			!!this.selectedResult &&
 			( !this.showTarget || this.targetIsValid ) &&
+			( !this.isReverseMerge || this.mergeSourceInputs.every((_input, index) => this.isMergeSourceValid(index)) ) &&
 			( !this.showCustomResult || this.customResultIsValid )
 		);
 	}
@@ -259,6 +376,28 @@ class ResultItem {
 
 	setSelectivelyResult(isSelectively) {
 		this.selectivelyResult = !!isSelectively;
+		this.emit("update");
+	}
+
+	setReverseResult(isReverse) {
+		this.reverseResult = !!isReverse;
+		this.emit("update");
+	}
+
+	setMergeSourceInput(index, input) {
+		if ( this.mergeSourceInputs[index] === input ) { return false; }
+		this.mergeSourceInputs = this.mergeSourceInputs.map((oldInput, i) => i === index ? input : oldInput);
+		this.emit("update");
+	}
+
+	addMergeSourceInput() {
+		if ( !this.canAddMergeSource ) { return false; }
+		this.mergeSourceInputs = [...this.mergeSourceInputs, ""];
+		this.emit("update");
+	}
+
+	removeMergeSourceInput(index) {
+		this.mergeSourceInputs = this.mergeSourceInputs.filter((_input, i) => i !== index);
 		this.emit("update");
 	}
 

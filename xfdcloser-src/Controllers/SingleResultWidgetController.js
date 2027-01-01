@@ -11,6 +11,7 @@ export default class SingleResultWidgetController {
 		this.widget.speedyOption.connect(this, {change: "onSpeedyChange"});
 		this.widget.softOption.connect(this, {change: "onSoftChange"});
 		this.widget.selectivelyOption.connect(this, {change: "onSelectivelyChange"});
+		this.widget.reverseOption.connect(this, {change: "onReverseChange"});
 		this.widget.deleteFirstOption.connect(this, {change: "onDeleteFirstChange"});
 		this.widget.targetInput.connect(this, {"change": "onTargetChange"});
 		this.widget.customResultInput.connect(this, {"change": "onCustomResultChange"});
@@ -39,6 +40,9 @@ export default class SingleResultWidgetController {
 		this.widget.selectivelyOption
 			.setSelected(this.model.selectivelyResult)
 			.toggle(this.model.showSelectivelyResult);
+		this.widget.reverseOption
+			.setSelected(this.model.reverseResult)
+			.toggle(this.model.showReverseResult);
 		this.widget.deleteFirstOption
 			.setSelected(this.model.deleteFirstResult)
 			.toggle(this.model.showDeleteFirstResult);
@@ -47,8 +51,10 @@ export default class SingleResultWidgetController {
 		this.widget.targetInput
 			.setLabel(`${this.model.targetPreposition}:`)
 			.setValue(this.model.targetPageName)
-			.toggle(this.model.showTarget)
+			.toggle(this.model.showTarget && !this.model.isReverseMerge)
 			.setValidityFlag(this.model.targetIsValid);
+		this.widget.mergeSourcesWidget
+			.toggle(this.model.isReverseMerge);
 		this.widget.customResultInput
 			.setValue(this.model.customResultText)
 			.toggle(this.model.showCustomResult)
@@ -70,6 +76,10 @@ export default class SingleResultWidgetController {
 
 	onSelectivelyChange(isSelected) {
 		this.model.setSelectivelyResult(isSelected);
+	}
+
+	onReverseChange(isSelected) {
+		this.model.setReverseResult(isSelected);
 	}
 
 	onDeleteFirstChange(isSelected) {
