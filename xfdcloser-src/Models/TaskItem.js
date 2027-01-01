@@ -230,6 +230,9 @@ class TaskItem {
 	setDone() {
 		if ( this.done ) return false;
 
+		const wasCutShort = this.aborted && this.steps.failed > 0;
+		if ( wasCutShort ) return false;
+
 		if ( this.steps.completed + this.steps.skipped > 0 ) {
 			this.done = true;
 		} else {

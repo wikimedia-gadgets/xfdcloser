@@ -1,9 +1,13 @@
 import { $, mw } from "../globals";
 import config from "./config";
-import { recursiveMerge, rejection } from "./util";
+import EditQueue from "./EditQueue";
+import { chunkArray, mapInSequence, recursiveMerge, rejection, uniqueArray } from "./util";
 import * as prefs from "./prefs";
 
 // <nowiki>
+
+const MAX_TITLES_PER_QUERY = 50;
+const MAX_CONFLICT_RETRIES = 3;
 
 /**
  * Extends the mw.Api class with additional methods, and simplifies the
@@ -15,130 +19,174 @@ class API extends mw.Api {
 	 */
 	constructor(apiUserAgent) {
 		super({ ajax: { headers: { "Api-User-Agent": apiUserAgent } } });
+		this.editQueue = new EditQueue(() => mw.user.getRights());
 	}
 
 	/**
+	 * @returns {Boolean} true if waiting edits should no longer be sent. Overridden by #withAbortCheck
+	 */
+	isAborted() {
+		return false;
+	}
+
+	/**
+	 * @param {Function} isAborted returns true if waiting edits should no longer be sent
+	 * @returns {API} the same API (sharing one edit queue), which cancels its waiting edits once isAborted returns true
+	 */
+	withAbortCheck(isAborted) {
+		return Object.assign(Object.create(this), { isAborted });
+	}
+
+	/**
+	 * Send an edit when the edit queue reaches it
+	 * @param {Object} params
+	 * @returns {Promise}
+	 */
+	queueEdit(params) {
+		return this.editQueue.add(
+			() => this.postWithToken("csrf", params),
+			() => this.isAborted()
+		);
+	}
+
+	/**
+	 * Edits pages in batches. Each batch is only read once the previous batch has been edited, so that the wikitext is recent.
+	 *
 	 * @param {String|String[]} titles
 	 * @param {Object|null} [getParams] additional parameters for the api query
 	 * @param {Function} transform function that is passed a simplifiedPage object,
 	 *  and returns edit parameters as a key-value pair object (or a promise of one)
-	 * @param {Function} onEachSuccess callback for each successful deletion
-	 * @param {Function} onEachFail callback for each failed deletion
+	 * @param {Function} onEachSuccess callback for each successful edit
+	 * @param {Function} onEachFail callback for each failed edit
 	 * @returns {Promise} resolved if all edits were successful, rejected if there were failures
 	 */
 	editWithRetry(titles, getParams, transform, onEachSuccess, onEachFail) {
 		if (!titles || titles.length === 0) {
 			throw new Error("No titles specified for editWithRetry");
 		}
-		getParams = getParams || {};
-		const watchlist = prefs.get("watchlist");
-		const processPage = (page, starttime) => {
-			const basetimestamp = page.revisions && page.revisions[0].timestamp;
-			return $.when( transform(page) ).then(
-				editParams => {
-					const baseQuery = {
-						action: "edit",
-						title: page.title,
-						tags: config.editTag,
-						watchlist,
-						// Protect against errors and conflicts
-						assert: "user",
-						basetimestamp: editParams.redirect ? null : basetimestamp, // basetimestamp of a redirect should not be used if editing the redirect's target
-						starttimestamp: starttime
-					};
-					const query = { ...baseQuery, ...editParams };
-					if ( editParams.baserevid !== undefined ) {
-						// A basetimestamp would cause MediaWiki to ignore conflicts with our own edits.
-						delete query.basetimestamp;
-					}
-					const doEdit = isRetry => {
-						return this.postWithToken("csrf", query).then(
-							data => {
-								if (onEachSuccess) {
-									onEachSuccess(data);
-								}
-								return data.edit;
-							},
-							(code, error) => {
-								if (code === "http" && !isRetry) {
-									return doEdit(true);
-								} else if ( code === "editconflict" ) {
-									return doGetQuery(page.title);
-								}
-								if (onEachFail) {
-									onEachFail(code, error, page.title);
-								}
-								return rejection(code, error, page.title);
-							}
-						);
-					};
-					return doEdit();
-				},
-				(code, error) => {
-					if (onEachFail) {
-						onEachFail(code, error, page.title);
-					}
-					return rejection(code, error, page.title);			
-				});
+		const job = {
+			getParams,
+			transform,
+			onEachSuccess: onEachSuccess || $.noop,
+			onEachFail: onEachFail || $.noop,
+			watchlist: prefs.get("watchlist")
 		};
-		
-		const doGetQuery = (titles, isRetry) => {
-			const baseQuery = {
-				action: "query",
-				format: "json",
-				formatversion: "2",
-				curtimestamp: 1,
-				titles: titles,
-				prop: "revisions|info",
-				rvprop: "content|timestamp",
-				rvslots: "main"
-			};
-			return this.get({
-				...baseQuery,
-				...getParams
-			}).then(response => {
-				const starttime = response.curtimestamp;
-				// Get an array of promises of edits (which may either be resolved or rejected)				
-				const pages = response.query.pages.map(page => processPage({
+		const batches = Array.isArray(titles)
+			? chunkArray(uniqueArray(titles), MAX_TITLES_PER_QUERY)
+			: [titles];
+		return mapInSequence(batches, batch => this.editBatch(batch, job)).then(batchResults => {
+			const errors = batchResults.flat().filter(result => !result.success);
+			if (errors.length > 0) {
+				return rejection("write", errors.length, errors);
+			}
+		});
+	}
+
+	/**
+	 * @param {String|String[]} titles
+	 * @param {Object} job see #editWithRetry
+	 * @returns {Promise<Object[]>} results of the edits, each with a `success` key
+	 */
+	editBatch(titles, job) {
+		return this.readPages(titles, job.getParams).then(({ pages, starttime }) => {
+			const editPromises = pages.map(page => this.editPage(page, starttime, job, 0));
+			return $.when.apply(null, editPromises).then((...results) => results);
+		});
+	}
+
+	/**
+	 * @param {String|String[]} titles
+	 * @param {Object|null} getParams additional parameters for the api query
+	 * @param {Boolean} [isRetry]
+	 * @returns {Promise<Object>} {pages, starttime}
+	 */
+	readPages(titles, getParams, isRetry) {
+		return this.get({
+			action: "query",
+			format: "json",
+			formatversion: "2",
+			curtimestamp: 1,
+			titles: titles,
+			prop: "revisions|info",
+			rvprop: "ids|content|timestamp",
+			rvslots: "main",
+			...getParams
+		}).then(
+			response => ({
+				pages: response.query.pages.map(page => ({
 					...page,
-					content: page.revisions && page.revisions[0].slots.main.content 
-				}, starttime));
-				
-				// Convert the array of promises into a single promise, resolved if all were
-				// resolved, or rejected with an array of errors of all that failed.
-				return $.when.apply(
-					null,
-					// Force promises to resolve as an object with a `success` key, so that
-					// $.when will wait for all of them to be resolved or rejected
-					pages.map(function(page) {
-						return page.then(
-							() => ({success: true}),
-							(code, error, title) => ({
-								success: false, 
-								code: code,
-								error: error,
-								title: title
-							})
-						); // end page.then
-					}) // end page.map
-				) // end $.when
-					.then(function() {
-						var args = Array.prototype.slice.call(arguments);
-						var errors = args.filter(function(arg) {
-							return !arg.success;
-						});
-						if (errors.length > 0) {
-							return rejection("write", errors.length, errors);
-						}
-					});
-			}, function(code, error) {
-				if (!isRetry) {
-					return doGetQuery(titles, true);
-				}
-				return rejection("read", code, error);
-			});
+					content: page.revisions && page.revisions[0].slots.main.content
+				})),
+				starttime: response.curtimestamp
+			}),
+			(code, error) => isRetry
+				? rejection("read", code, error)
+				: this.readPages(titles, getParams, true)
+		);
+	}
+
+	/**
+	 * @param {Object} page
+	 * @param {String} starttime
+	 * @param {Object} job see #editWithRetry
+	 * @param {Number} conflictRetries how many times the edit has been retried because of an edit conflict
+	 * @returns {Promise<Object>} always resolved, with a `success` key
+	 */
+	editPage(page, starttime, job, conflictRetries) {
+		return $.when( job.transform(page) )
+			.then(editParams => this.saveEdit(API.makeEditQuery(page, starttime, job.watchlist, editParams)))
+			.then(
+				data => {
+					job.onEachSuccess(data);
+					return { success: true };
+				},
+				(code, error) => code === "editconflict" && conflictRetries < MAX_CONFLICT_RETRIES
+					? this.retryAfterConflict(page.title, job, conflictRetries + 1)
+					: API.handleFailedEdit(code, error, page.title, job)
+			);
+	}
+
+	retryAfterConflict(title, job, conflictRetries) {
+		return this.readPages(title, job.getParams).then(
+			({ pages, starttime }) => this.editPage(pages[0], starttime, job, conflictRetries),
+			(_errortype, code, error) => API.handleFailedEdit(code, error, title, job)
+		);
+	}
+
+	static handleFailedEdit(code, error, title, job) {
+		job.onEachFail(code, error, title);
+		return $.Deferred().resolve({ success: false, code, error, title });
+	}
+
+	static makeEditQuery(page, starttime, watchlist, editParams) {
+		return {
+			action: "edit",
+			title: page.title,
+			tags: config.editTag,
+			watchlist,
+			// Protect against errors and conflicts
+			assert: "user",
+			starttimestamp: starttime,
+			...API.getConflictParams(page, editParams),
+			...editParams
 		};
-		return doGetQuery(titles);
+	}
+
+	static getConflictParams(page, editParams) {
+		const revision = page.revisions && page.revisions[0];
+		// The revision of a redirect should not be used if editing the redirect's target
+		if ( !revision || editParams.redirect ) {
+			return {};
+		}
+		// Prefer the revision ID, because a basetimestamp would cause MediaWiki to ignore conflicts with our own edits.
+		return revision.revid ? { baserevid: revision.revid } : { basetimestamp: revision.timestamp };
+	}
+
+	saveEdit(query) {
+		return this.queueEdit(query).catch((code, error) => code === "http"
+			? this.queueEdit(query)
+			: rejection(code, error)
+		);
 	}
 
 	/**
@@ -159,7 +207,10 @@ class API extends mw.Api {
 			} else {
 				baseQuery.title = titleOrId;
 			}
-			return this.postWithEditToken({...baseQuery, ...options}).then(
+			return this.editQueue.add(
+				() => this.postWithEditToken({...baseQuery, ...options}),
+				() => this.isAborted()
+			).then(
 				(response) => {
 					if (onEachSuccess) {
 						onEachSuccess(response);
@@ -167,7 +218,7 @@ class API extends mw.Api {
 					return {success: true};
 				},
 				(code, error) => {
-					if (!isRetry) {
+					if (!isRetry && code !== "aborted") {
 						return deletePage(titleOrId, true);
 					}
 					if (onEachFail) {
@@ -223,4 +274,5 @@ class API extends mw.Api {
 const api = new API("XFDcloser ( https://en.wikipedia.org/wiki/WP:XFDC )");
 
 export default api;
+export { MAX_TITLES_PER_QUERY };
 // </nowiki>

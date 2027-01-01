@@ -1,6 +1,6 @@
 /* eslint-env node, mocha */
 import assert from "assert";
-import { mw } from "../globals";
+import { $, mw } from "../globals";
 import Redirect from "../xfdcloser-src/Controllers/Tasks/Redirect";
 import TaskItem from "../xfdcloser-src/Models/TaskItem";
 import Discussion from "../xfdcloser-src/Models/Discussion";
@@ -60,6 +60,22 @@ describe("Redirect", function() {
 			options
 		});
 		task = new Redirect(model, widgets);
+	});
+	it("still redirects a page that was deleted before the task was aborted", function() {
+		const redirection = { from: "Foobar", to: "Qux", deleteFirst: true };
+		const edits = [];
+		task.api.postWithEditToken = () => {
+			model.setAborted();
+			return $.Deferred().resolve({});
+		};
+		task.api.get = () => $.Deferred().resolve({ query: { pages: [{ title: "Foobar", missing: true }] } });
+		task.api.postWithToken = (_token, query) => {
+			edits.push(query.text);
+			return $.Deferred().resolve({});
+		};
+		return task.deleteAndRedirect(redirection).then(() => {
+			assert.deepStrictEqual(edits, ["#REDIRECT [[Qux]]"]);
+		});
 	});
 	it("makes Redirection object", function() {
 		assert.ok(Array.isArray(task.redirections));

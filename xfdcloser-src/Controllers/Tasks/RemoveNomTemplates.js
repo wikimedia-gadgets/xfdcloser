@@ -21,7 +21,7 @@ export default class RemoveNomTemplates extends TaskItemController {
 	 */
 	static transform(context, page, prependContent) {
 		prependContent = prependContent || "";
-		if ( context.aborted ) return rejection("aborted");
+		if ( context.model.aborted ) return rejection("aborted");
 
 		// Check there's a corresponding nominated page
 		const unresolvedPageName = context.model.discussion.redirects.unresolveOne(docToModule(page.title));

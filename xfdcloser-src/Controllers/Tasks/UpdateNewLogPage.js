@@ -36,12 +36,12 @@ export default class UpdateNewLogPage extends TaskItemController {
 	}
 
 	doTask() {
-		if ( this.aborted ) return rejection("aborted");
+		if ( this.model.aborted ) return rejection("aborted");
 
 		this.model.setTotalSteps(1);
 		this.model.setDoing();
 		const params = this.getParams();
-		return this.api.postWithToken("csrf", params).then(
+		return this.api.queueEdit(params).then(
 			() => this.model.trackStep(),
 			(code, error) => {
 				this.handlePageError(code, error, params.title);

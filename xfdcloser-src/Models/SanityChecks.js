@@ -1,6 +1,6 @@
 import { $, mw, OO } from "../../globals";
-import { uniqueArray, makeLink } from "../util";
-import API from "../api";
+import { chunkArray, makeLink, mapInSequence, uniqueArray } from "../util";
+import API, { MAX_TITLES_PER_QUERY } from "../api";
 // <nowiki>
 
 class SanityChecks {
@@ -134,9 +134,15 @@ class SanityChecks {
 		if ( this.discussion.venue.expectRedirects ) {
 			return $.Deferred().resolve([]);
 		}
+		const batches = chunkArray(this.discussion.pagesNames, MAX_TITLES_PER_QUERY);
+		return mapInSequence(batches, batch => this.getRedirectionsForBatch(batch, options))
+			.then(batchRedirections => batchRedirections.flat());
+	}
+
+	getRedirectionsForBatch(pageNames, options) {
 		return API.get({
 			action: "query",
-			titles: this.discussion.pagesNames,
+			titles: pageNames,
 			redirects: 1,
 			prop: "info",
 			inprop: "talkid",

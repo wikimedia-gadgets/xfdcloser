@@ -30,7 +30,7 @@ export default class TagTalkWithSpeedy extends TaskItemController {
 	}
 
 	transform(/* page */) {
-		if ( this.aborted ) return rejection("aborted");
+		if ( this.model.aborted ) return rejection("aborted");
 		return {
 			prependtext: "{{Db-talk}}\n",
 			summary: this.model.getEditSummary({short:true, prefix: "[[WP:G8|G8]] Speedy deletion nomination, per"}),

@@ -67,7 +67,7 @@ export default class Redirect extends TaskItemController {
 	 * @returns {Object<string,string>} {text, summary}
 	 */
 	transform(redirection) {
-		if ( this.aborted && !redirection.deleteFirst ) return rejection("aborted");
+		if ( this.model.aborted && !redirection.deleteFirst ) return rejection("aborted");
 
 		let text;
 		const rcatshell = redirection.rcats && redirection.rcats.length
@@ -95,7 +95,9 @@ export default class Redirect extends TaskItemController {
 	 * @returns {Promise} resolved if page was redirected
 	 */
 	redirect(redirection) {
-		return this.api.editWithRetry(
+		// A page that has already been deleted still needs its redirect, even if the task is then aborted
+		const api = redirection.deleteFirst ? this.api.withAbortCheck(() => false) : this.api;
+		return api.editWithRetry(
 			redirection.from,
 			null,
 			() => this.transform(redirection),
@@ -119,14 +121,12 @@ export default class Redirect extends TaskItemController {
 	deleteAndRedirect(redirection) {
 		return this.api.deleteWithRetry(
 			redirection.from,
-			{ reason: this.model.getEditSummary({short: true}) }
+			{ reason: this.model.getEditSummary({short: true}) },
+			null,
+			(code, error, title) => this.handlePageError(code, error, title, "delete")
 		).then(
 			() => this.redirect(redirection),
-			(_errortype, code, error) => {
-				this.model.addError(`${code||"unknown"} error: Could not delete ${makeLink(redirection.from)}`);
-				this.model.trackStep("failed");
-				this.logError(code, error);
-			}
+			() => {} // Errors already handled via #handlePageError
 		);
 	}
 

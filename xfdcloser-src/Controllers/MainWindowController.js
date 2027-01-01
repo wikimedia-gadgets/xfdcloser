@@ -95,7 +95,9 @@ class MainWindowController {
 							$(`<div>${explanation}<ul>${listItems}</ul></div>`),
 							{ warning: true }
 						));
-					});
+					}, code => rejection(new OO.ui.Error(
+						`Could not check if the nominated pages are redirects (${code || "unknown"} error).`
+					)));
 				})
 				.next(() => {
 					if ( this.model.discussion.venue.expectRedirects ) {
