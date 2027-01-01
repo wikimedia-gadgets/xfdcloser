@@ -1,6 +1,7 @@
 import { $, mw, OO } from "../../globals";
 import { uniqueArray, makeLink } from "../util";
 import API from "../api";
+import RedirectList from "./RedirectList";
 // <nowiki>
 
 class SanityChecks {
@@ -21,6 +22,7 @@ class SanityChecks {
 
 		this.showWarnings = true;
 		this.showRedirections = true;
+		this.showMergeSourceWarnings = true;
 
 		this.result.connect(this, {update: "resetShowAll"});
 		this.options.connect(this, {update: "resetShowAll"});
@@ -97,7 +99,7 @@ class SanityChecks {
 		if ( !["afd", "mfd"].includes(venueType) ) {
 			return [];
 		}
-		const merges = pageResults.filter(pageResult => pageResult.selectedResultName === "merge");
+		const merges = pageResults.filter(pageResult => pageResult.selectedResultName === "merge" && !pageResult.isReverseMerge);
 		return merges
 			.filter( merge => {
 				const mergesIntoThisPage = merges.filter(otherMerge => otherMerge.hasTargetPage(merge.pageName));
@@ -113,7 +115,7 @@ class SanityChecks {
 		const actions = this.options.getOptions().map(optionItem => optionItem.selectedAction);
 		const pageResults = this.result.getResultsByPage();
 		const targets = pageResults.flatMap(pageResult => {
-			return pageResult.showTarget && pageResult.targetPageName || [];
+			return pageResult.showTarget && pageResult.resultTargetPageName || [];
 		});
 		const expectedNamespaces = this.discussion.venue.ns_number;
 		return [
@@ -155,6 +157,45 @@ class SanityChecks {
 		});
 	}
 
+	/**
+	 * Check the pages to merge from in a reverse merge
+	 * @returns {Promise<Object>} {errors, warnings, redirections}. Errors and warnings are HTML strings. Redirections are {from, to}[], see RedirectList.
+	 */
+	checkMergeSources() {
+		const { isReverseMerge, singleModeResult } = this.result;
+		if ( !isReverseMerge ) {
+			return $.Deferred().resolve({errors: [], warnings: [], redirections: []});
+		}
+		const { nominatedPageName, mergeSourcePageNames, mergedFromNominatedPageError } = singleModeResult;
+		return API.get({
+			action: "query",
+			titles: [nominatedPageName, ...mergeSourcePageNames],
+			redirects: 1,
+			prop: "info",
+			format: "json",
+			formatversion: "2"
+		}).then( response => {
+			const allRedirections = response.query.redirects || [];
+			const existingPageNames = (response.query.pages || []).filter(page => !page.missing).map(page => page.title);
+			const redirectList = new RedirectList(allRedirections);
+			const resolvedNominatedPageName = redirectList.resolveOne(nominatedPageName);
+			const errors = [];
+			const warnings = [];
+			mergeSourcePageNames.forEach(pageName => {
+				const resolvedPageName = redirectList.resolveOne(pageName);
+				if ( resolvedPageName === resolvedNominatedPageName ) {
+					errors.push(`${makeLink(pageName)} is the same page as the nominated page, because one of them redirects to the other. ${mergedFromNominatedPageError}`);
+				} else if ( !existingPageNames.includes(resolvedPageName) ) {
+					warnings.push(`${makeLink(resolvedPageName)} does not exist, so it can't be tagged for merging. Check that you entered the right page to merge from.`);
+				} else if ( resolvedPageName !== pageName ) {
+					warnings.push(`${makeLink(pageName)} is a redirect, so its target page ${makeLink(resolvedPageName)} will be tagged for merging instead. Check that you entered the right page to merge from.`);
+				}
+			});
+			const redirections = allRedirections.filter(redirection => mergeSourcePageNames.includes(redirection.from));
+			return { errors, warnings, redirections };
+		});
+	}
+
 	setShowWarnings(show) {
 		this.showWarnings = !!show;
 		this.emit("update");
@@ -165,9 +206,15 @@ class SanityChecks {
 		this.emit("update");
 	}
 
+	setShowMergeSourceWarnings(show) {
+		this.showMergeSourceWarnings = !!show;
+		this.emit("update");
+	}
+
 	resetShowAll() {
 		this.showWarnings = true;
 		this.showRedirections = true;
+		this.showMergeSourceWarnings = true;
 		this.emit("update");
 	}
 

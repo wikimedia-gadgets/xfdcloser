@@ -62,7 +62,7 @@ export default class RemoveMergeTemplates extends TaskItemController {
 	}
 
 	/**
-	 * Get target pages only for merge and redirect outcomes. Only for AFDs (although this is checked in a different class). It's possible to have more than one target page, so handle that.
+	 * Get target pages only for merge and redirect outcomes. For a reverse merge, get the pages that are merged into the nominated page instead. Only for AFDs (although this is checked in a different class). It's possible to have more than one target page, so handle that.
 	 */
 	getTargetPages(enabledPageResults) {
 		const pageResults = enabledPageResults.filter(pageResult => {
@@ -73,8 +73,9 @@ export default class RemoveMergeTemplates extends TaskItemController {
 		const sourcePages = pageResults.map(pageResult =>
 			this.model.discussion.redirects.resolveOne(pageResult.pageName)
 		);
-		const targetPages = uniqueArray(pageResults.map(pageResult =>
-			mw.Title.newFromText(pageResult.getFormattedTarget({raw: true})).getPrefixedText()
+		const targetPages = uniqueArray(pageResults.flatMap(pageResult => pageResult.isReverseMerge
+			? pageResult.mergeSourcePageNames.map(pageName => this.model.discussion.redirects.resolveOne(pageName))
+			: mw.Title.newFromText(pageResult.getFormattedTarget({raw: true})).getPrefixedText()
 		));
 		return { targetPages, sourcePages };
 	}

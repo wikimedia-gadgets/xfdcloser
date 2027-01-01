@@ -1,4 +1,5 @@
 import { mw, OO } from "../../globals";
+import MergeSourcesWidget from "./MergeSourcesWidget";
 import SingleResultWidgetController from "../Controllers/SingleResultWidgetController";
 // <nowiki>
 
@@ -30,6 +31,10 @@ function SingleResultWidget(model, config) {
 		data: {name:"selectively", suffix: " selectively"},
 		label: "Selectively"
 	} );
+	this.reverseOption = new OO.ui.CheckboxMultioptionWidget( {
+		data: {name:"reverse", prefix: "reverse "},
+		label: "Reverse merge"
+	} );
 	this.deleteFirstOption = new OO.ui.CheckboxMultioptionWidget( {
 		data: {name:"deleteFirst", prefix: "delete and "},
 		label: "Delete first"
@@ -39,6 +44,7 @@ function SingleResultWidget(model, config) {
 			this.speedyOption,
 			this.softOption,
 			this.selectivelyOption,
+			this.reverseOption,
 			this.deleteFirstOption
 		]
 	} );
@@ -54,6 +60,7 @@ function SingleResultWidget(model, config) {
 			return mw.Title.newFromText(val) !== null;
 		}
 	} );
+	this.mergeSourcesWidget = new MergeSourcesWidget(this.model);
 	this.customResultInput = new OO.ui.TextInputWidget( {
 		label: "Result:",
 		labelPosition: "before",
@@ -64,6 +71,7 @@ function SingleResultWidget(model, config) {
 		this.buttonSelect.$element,
 		this.optionsMultiselect.$element,
 		this.targetInput.$element,
+		this.mergeSourcesWidget.$element,
 		this.customResultInput.$element
 	);
 

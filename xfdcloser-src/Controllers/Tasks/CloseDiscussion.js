@@ -1,6 +1,7 @@
 import { rejection, decodeHtml } from "../../util";
 import config from "../../config";
 import TaskItemController from "../TaskItemController";
+import { maxEditSummaryLength } from "../../Models/TaskItem";
 // <nowiki>
 
 export default class CloseDiscussion extends TaskItemController {
@@ -95,10 +96,11 @@ export default class CloseDiscussion extends TaskItemController {
 			: section_heading + "\n" + xfd_close_top;
 		const updated_section = updated_top + "\n" + section_content.trim() + "\n" + this.model.venue.wikitext.closeBottom;
 
+		const summaryStart = `/* ${this.model.discussion.sectionHeader} */ Closed as `;
 		return {
 			section: this.model.discussion.sectionNumber,
 			text: updated_section,
-			summary: `/* ${this.model.discussion.sectionHeader} */ Closed as ${this.model.result.getResultText()}`
+			summary: summaryStart + this.model.result.getEditSummaryText(maxEditSummaryLength - summaryStart.length)
 		};
 	}
 

@@ -48,7 +48,8 @@ class Result {
 		this.userIsSysop = config.userIsSysop;
 		const availableResults = getRelevantResults(this.discussion.venue.type, config.userIsSysop);
 
-		this.singleModeResult = new ResultItem({availableResults});
+		const nominatedPageName = this.discussion.pagesNames.length === 1 ? this.discussion.pagesNames[0] : "";
+		this.singleModeResult = new ResultItem({availableResults, nominatedPageName});
 		this.singleModeResult.connect(this, {
 			update: ["emit", "update"],
 			softSelect: "onSoftSelect",
@@ -233,10 +234,35 @@ class Result {
 	}
 
 	/**
-	 * @returns {String} formatted target page, prepended with a space and preposition (e.g. " into [[Foo]]"), or an empty string if there is no target to show
+	 * @param {Boolean} isReverseMerge
+	 */
+	get isReverseMerge() {
+		return !this.isMultimode && this.singleModeResult.isReverseMerge;
+	}
+
+	/**
+	 * @inheritdoc ResultItem.getReverseMergeText
+	 */
+	getReverseMergeText(options) {
+		return this.isMultimode ? "" : this.singleModeResult.getReverseMergeText(options);
+	}
+
+	/**
+	 * @param {Number} maxLength
+	 * @returns {String} result text, including the pages of a reverse merge. If that would be too long, only the first page to merge from is named.
+	 */
+	getEditSummaryText(maxLength) {
+		const text = this.getResultText() + this.getReverseMergeText();
+		return text.length <= maxLength
+			? text
+			: this.getResultText() + this.getReverseMergeText({shorten: true});
+	}
+
+	/**
+	 * @returns {String} formatted target page, prepended with a space and preposition (e.g. " into [[Foo]]"), or an empty string if there is no target to show. For a reverse merge, also includes the pages to merge from.
 	 */
 	getFormattedTargetWithPreposition() {
-		return this.getFormattedTarget({prepend: ` ${this.singleModeResult.targetPreposition} `});
+		return this.getReverseMergeText() || this.getFormattedTarget({prepend: ` ${this.singleModeResult.targetPreposition} `});
 	}
 
 	getResultsByPage() {

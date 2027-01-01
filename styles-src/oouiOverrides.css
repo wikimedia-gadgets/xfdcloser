@@ -11,6 +11,10 @@
 	padding-left: 4em !important;
 }
 
+.oo-ui-textInputWidget.oo-ui-textInputWidget-labelPosition-before.padLeft5em .oo-ui-inputWidget-input {
+	padding-left: 5em !important;
+}
+
 /* Consistent padding for menu option widgets (is inexplicably different in skins using Apex theme
    instead of MediaWikiUi theme) */
 .xfdc-menuOptionWidget.oo-ui-decoratedOptionWidget {

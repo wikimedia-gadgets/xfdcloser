@@ -51,7 +51,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 				redirects: {resolveOne: pageName => pageName},
 				pages: ["Foo", "Bar", "Missing"]
 			},
-			result: {getResultText: () => "merge", getResultsByPage: () => model.getPageResults()},
+			result: {getEditSummaryText: () => "merge", getResultsByPage: () => model.getPageResults()},
 			steps: { completed: 0, skipped: 0, failed: 0 },
 			errors: [],
 			warnings: [],
@@ -116,7 +116,7 @@ describe("RemoveMergeTemplates.doTask", function() {
 
 	it("checks backlinks for non-merge outcomes using the source and nomination names", function() {
 		model.getPageResults = () => [{pageName: "Foo", selectedResultName: "keep"}];
-		model.result.getResultText = () => "keep";
+		model.result.getEditSummaryText = () => "keep";
 		controller.api.queryWithContinue = () => $.Deferred().resolve({backlinks: [{title: "Draft:Example"}]});
 		controller.api.editWithRetry = (title, params, transform) => {
 			assert.strictEqual(title, "Draft:Example");

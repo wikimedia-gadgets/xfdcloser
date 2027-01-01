@@ -65,6 +65,7 @@ const resultsData = [
 		requireTarget: true,
 		allowSoft: true,
 		allowSelectively: true,
+		allowReverse: true,
 		venues: ["afd"],
 		actions: ["mergeAndUpdate", "noActions"]
 	},
