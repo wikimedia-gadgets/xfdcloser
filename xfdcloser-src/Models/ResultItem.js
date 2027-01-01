@@ -133,16 +133,10 @@ class ResultItem {
 	}
 
 	/**
-	 * @returns {String} e.g. "into [[Foo]]" or "to [[Foo]]", or an empty string if the result isn't merge or redirect, or if the target is invalid
+	 * @returns {String} word to use between the result and its target, e.g. "redirect to", "merge into"
 	 */
-	getFormattedTargetWithPreposition() {
-		if ( this.selectedResultName === "merge" ) {
-			return this.getFormattedTarget({prepend: "into "});
-		} else if ( this.selectedResultName === "redirect" ) {
-			return this.getFormattedTarget({prepend: "to "});
-		} else {
-			return "";
-		}
+	get targetPreposition() {
+		return this.selectedResultName === "merge" ? "into" : "to";
 	}
 
 	/**

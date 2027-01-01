@@ -30,6 +30,7 @@ export default class ResultItemController {
 		this.widget.resultField.setLabel(this.model.pageName);
 		this.widget.targetInput.setValue(this.model.targetPageName);
 		this.widget.targetInput.setValidityFlag(this.model.targetIsValid);
+		this.widget.targetField.setLabel(`${this.model.targetPreposition}:`);
 		this.widget.targetField.toggle(this.model.showTarget);
 		this.widget.customResultInput.setValue(this.model.customResultText);
 		this.widget.customResultInput.setValidityFlag(this.model.customResultIsValid);

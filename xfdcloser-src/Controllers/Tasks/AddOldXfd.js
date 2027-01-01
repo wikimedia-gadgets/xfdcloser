@@ -129,7 +129,7 @@ export default class AddOldXfdTask extends TaskItemController {
 		const currentResult = count === 1
 			? this.model.result.getResultText()
 			: uppercaseFirst(this.model.result.getResultText());
-		const currentResultWithTarget = `'''${currentResult}''' ${this.model.result.getFormattedTargetWithPreposition()}`.trim();
+		const currentResultWithTarget = `'''${currentResult}'''${this.model.result.getAfdTargetWithPreposition()}`;
 
 		const page = this.model.venue.type === "afd"
 			? this.model.discussion.discussionSubpageName

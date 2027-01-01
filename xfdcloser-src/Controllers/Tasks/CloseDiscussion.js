@@ -82,7 +82,7 @@ export default class CloseDiscussion extends TaskItemController {
 		// Replacements are functions so that "$" is inserted as is. In a replacement string, "$$", "$&", "$`" and "$'" are special codes.
 		const xfd_close_top = this.model.venue.wikitext.closeTop
 			.replace(/__RESULT__/, () => this.model.result.getResultText() || "&thinsp;")
-			.replace(/__TO_TARGET__/, () => this.model.result.getFormattedTarget({prepend: " to "}))
+			.replace(/__TO_TARGET__/, () => this.model.result.getFormattedTargetWithPreposition())
 			.replace(/__RATIONALE__/, () => this.model.result.getFormattedRationale("punctuated") || ".")
 			.replace(/__SIG__/, config.user.sig);
 		const section_content = page.content
@@ -98,7 +98,7 @@ export default class CloseDiscussion extends TaskItemController {
 		return {
 			section: this.model.discussion.sectionNumber,
 			text: updated_section,
-			summary: `/* ${this.model.discussion.sectionHeader} */ Closed as ${this.model.result.getResultText()} ${this.model.result.getFormattedTargetWithPreposition()}`.trim()
+			summary: `/* ${this.model.discussion.sectionHeader} */ Closed as ${this.model.result.getResultText()}${this.model.result.getAfdTargetWithPreposition()}`
 		};
 	}
 

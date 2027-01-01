@@ -57,6 +57,18 @@ const resultsData = [
 		actions: ["holdingCell", "noActions"]
 	},
 
+	// Merge (AFD)
+	{
+		name: "merge",
+		label: "Merge",
+		title: "Close discussion as \"merge\"",
+		requireTarget: true,
+		allowSoft: true,
+		allowSelectively: true,
+		venues: ["afd"],
+		actions: ["mergeAndUpdate", "noActions"]
+	},
+
 	// Redirect (sysop, AFD/MFD)
 	{
 		name: "redirect",
@@ -164,17 +176,6 @@ const resultsData = [
 		actions: ["disambiguateAndUpdate", "noActions"]
 	},
 
-	// Merge (AFD)
-	{
-		name: "merge",
-		label: "Merge",
-		title: "Close discussion as \"merge\"",
-		requireTarget: true,
-		allowSoft: true,
-		allowSelectively: true,
-		venues: ["afd"],
-		actions: ["mergeAndUpdate", "noActions"]
-	},
 	// Merge (MFD)
 	{
 		name: "merge",

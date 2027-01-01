@@ -24,7 +24,6 @@ function ResultItemWidget(model, config) {
 
 	this.targetInput = new OO.ui.TextInputWidget({validate: config.validatePageName});
 	this.targetField = new OO.ui.FieldLayout( this.targetInput, {
-		label: "to:",
 		align: "right"
 	} );
 	this.targetField.$element.css({margin: "6px 0 12px 0"});

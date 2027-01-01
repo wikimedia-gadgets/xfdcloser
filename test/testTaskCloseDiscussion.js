@@ -173,6 +173,21 @@ Fails [[WP:GNG]] and [[WP:NMUSIC]] [[User:Example|Example]] ([[User talk:Example
 			assert.strictEqual(task.transform(page).summary, expected);
 		});
 	});
+	it("says that pages are merged into the target, not to it", function() {
+		result.singleModeResult.setSelectedResultName("merge");
+		result.singleModeResult.setTargetPageName("Target");
+		const page = {
+			revisions: [{
+				timestamp: "2020-02-20T03:24:00"
+			}],
+			content: "===[[:Foobar]]===\ncontent"
+		};
+		const expected = `{{subst:Afd top|'''merge'''}} into [[Target]]. ${config.user.sig}
+===[[:Foobar]]===
+content
+{{subst:Afd bottom}}`;
+		assert.strictEqual(task.transform(page).text, expected);
+	});
 	it("Transforms a discussion and removes closing template", function() {
 		const page = {
 			revisions: [{
