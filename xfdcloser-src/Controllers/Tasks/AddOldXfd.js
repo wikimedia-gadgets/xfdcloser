@@ -129,13 +129,12 @@ export default class AddOldXfdTask extends TaskItemController {
 		const currentResult = count === 1
 			? this.model.result.getResultText()
 			: uppercaseFirst(this.model.result.getResultText());
-		const currentResultWithTarget = `'''${currentResult}'''${this.model.result.getAfdTargetWithPreposition()}`;
 
 		const page = this.model.venue.type === "afd"
 			? this.model.discussion.discussionSubpageName
 			: this.model.discussion.discussionPageLink;
 			
-		oldafdmulti += ` |date${currentCount}=${dmyDateString(this.model.discussion.nominationDate)} |result${currentCount}=${currentResultWithTarget} |page${currentCount}=${page}}}`;
+		oldafdmulti += ` |date${currentCount}=${dmyDateString(this.model.discussion.nominationDate)} |result${currentCount}='''${currentResult}''' |page${currentCount}=${page}}}`;
 
 		if ( oldAfdTemplate ) {
 			// Override the existing oldafdmulti

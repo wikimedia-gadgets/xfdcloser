@@ -222,24 +222,22 @@ describe("AddOldXfd: target of the result", function() {
 		return new AddOldXfd(new TaskItem({ taskName: "foo", relaventPageNames: ["Foo"], discussion, result, options }), widgets);
 	};
 	[
-		["merge", "bar", "{{Old XfD multi |date=18 March 2020 |result='''merge''' into [[Bar]] |page=Foo}}\nLorem ipsum"],
-		["redirect", "Bar#Section", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' to [[Bar#Section]] |page=Foo}}\nLorem ipsum"],
-		["redirect", "Category:Bar", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' to [[:Category:Bar]] |page=Foo}}\nLorem ipsum"],
-		["keep", "", "{{Old XfD multi |date=18 March 2020 |result='''keep''' |page=Foo}}\nLorem ipsum"],
-		["custom", "", "{{Old XfD multi |date=18 March 2020 |result='''moved to draftspace''' |page=Foo}}\nLorem ipsum"]
-	].forEach(([resultName, target, expected]) => {
-		it(`makes an AFD banner for ${resultName}${target && ` with target ${target}`}`, function() {
-			assert.strictEqual(makeTask(Venue.Afd(), resultName, target).makeNewWikitext("Lorem ipsum", "Talk:Foo"), expected);
+		["merge", "{{Old XfD multi |date=18 March 2020 |result='''merge''' |page=Foo}}\nLorem ipsum"],
+		["redirect", "{{Old XfD multi |date=18 March 2020 |result='''redirect''' |page=Foo}}\nLorem ipsum"]
+	].forEach(([resultName, expected]) => {
+		it(`isn't added to the AFD banner for ${resultName}`, function() {
+			assert.strictEqual(makeTask(Venue.Afd(), resultName, "Bar").makeNewWikitext("Lorem ipsum", "Talk:Foo"), expected);
 		});
 	});
-	it("only capitalizes and bolds the result when adding to an existing AFD banner", function() {
-		const wikitext = "{{Old XfD multi |date=1 June 2010 |result='''keep''' |page=Foo}}";
-		const expected = "{{Old XfD multi |date=1 June 2010 |result='''keep''' |page=Foo |date2=18 March 2020 |result2='''Merge''' into [[Bar]] |page2=Foo}}";
-		assert.strictEqual(makeTask(Venue.Afd(), "merge", "Bar").makeNewWikitext(wikitext, "Talk:Foo"), expected);
-	});
-	it("doesn't change MFD banners", function() {
-		const expected = "{{Old MfD |date=18 March 2020 |result='''merge''' |page=Foo}}\n";
-		assert.strictEqual(makeTask(Venue.Mfd(), "merge", "Bar").makeOldxfdWikitext(), expected);
+	[
+		["merge", "bar", "closed as merge into [[Bar]]"],
+		["redirect", "Bar#Section", "closed as redirect to [[Bar#Section]]"],
+		["redirect", "Category:Bar", "closed as redirect to [[:Category:Bar]]"],
+		["keep", "", "closed as keep"]
+	].forEach(([resultName, target, expected]) => {
+		it(`makes the edit summary for ${resultName}${target && ` with target ${target}`}`, function() {
+			assert.ok(makeTask(Venue.Afd(), resultName, target).model.getEditSummary().endsWith(expected));
+		});
 	});
 	it("doesn't repeat a custom result in the edit summary", function() {
 		assert.ok(makeTask(Venue.Afd(), "custom").model.getEditSummary().endsWith("closed as moved to draftspace"));
