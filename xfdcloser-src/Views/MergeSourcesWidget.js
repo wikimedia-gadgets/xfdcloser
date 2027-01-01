@@ -45,13 +45,11 @@ function MergeSourcesWidget(model) {
 		inline: true
 	} );
 
-	this.$element.append(
-		new OO.ui.ActionFieldLayout( this.firstSourceInput, this.addButton ).$element,
-		this.nominatedPageInput.$element
-	);
 	this.additionalSourcesLayout = new OO.ui.FieldsetLayout();
 	this.$element.append(
+		new OO.ui.ActionFieldLayout( this.firstSourceInput, this.addButton ).$element,
 		this.additionalSourcesLayout.$element,
+		this.nominatedPageInput.$element,
 		this.nominatedPageError.$element
 	);
 	this.$element.children().css({"margin-top": "4px"});
