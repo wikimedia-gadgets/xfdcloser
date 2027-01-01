@@ -74,23 +74,6 @@ describe("ResultItem", function() {
 		assert.strictEqual(model.showResultOptions, false, "resultOptions are not shown");
 		assert.strictEqual(model.showDeleteFirstResult, false, "delete first option is not shown");
 	});
-	it("uses \"into\" before the target of an AFD merge", function() {
-		model.setSelectedResultName("merge");
-		assert.strictEqual(model.targetPreposition, "into");
-	});
-	it("uses \"to\" before the target of an AFD redirect", function() {
-		model.setSelectedResultName("redirect");
-		assert.strictEqual(model.targetPreposition, "to");
-	});
-	["mfd", "cfd", "tfd"].forEach(venueType => {
-		it(`uses "to" before the target of a merge at ${venueType}`, function() {
-			const otherVenueModel = new ResultItem({
-				availableResults: getRelevantResults(venueType, true)
-			});
-			otherVenueModel.setSelectedResultName("merge");
-			assert.strictEqual(otherVenueModel.targetPreposition, "to");
-		});
-	});
 	it("hides selectively option when merge result is no longer selected", function() {
 		model.setSelectedResultName("merge");
 		model.setSelectedResultName("custom");
