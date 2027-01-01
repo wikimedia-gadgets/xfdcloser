@@ -46,7 +46,7 @@ describe("scripts/deploy.js", function() {
 			const logs = [];
 			const urls = [];
 			const prompts = [];
-			const answers = ["test", "n", "custom summary", ""];
+			const answers = ["test", "custom summary", ""];
 			const source = fs.readFileSync(path.join(__dirname, "../../scripts/deploy.js"), "utf8");
 			const run = vm.runInNewContext(source, {
 				__dirname: path.join(__dirname, "../../scripts"),
@@ -72,7 +72,7 @@ describe("scripts/deploy.js", function() {
 				}
 			});
 			await run;
-			assert.strictEqual(logs.filter(line => line.includes("Successfully saved")).length, interactive ? 3 : 6, logs.join("\n"));
+			assert.strictEqual(logs.filter(line => line.includes("Successfully saved")).length, 3, logs.join("\n"));
 			return { requests, urls, apiUrl, prompts };
 		} finally {
 			await new Promise(resolve => server.close(resolve));
@@ -82,9 +82,9 @@ describe("scripts/deploy.js", function() {
 	for (const credentials of [null, { site: "https://local.invalid/api.php", accessToken: "file-token" }]) {
 		it(`uses the Gadget Deploy environment ${credentials ? "over local credentials" : "without a credentials file"}`, async function() {
 			const { requests, urls, apiUrl } = await runDeployment(credentials, { site: false, service: true });
-			assert.deepStrictEqual(urls, [apiUrl, apiUrl]);
+			assert.deepStrictEqual(urls, [apiUrl]);
 			assert.ok(requests.every(request => request.authorization === "Bearer service-token"));
-			assert.strictEqual(requests.filter(request => request.params.get("action") === "edit").length, 6);
+			assert.strictEqual(requests.filter(request => request.params.get("action") === "edit").length, 3);
 		});
 	}
 
@@ -92,15 +92,12 @@ describe("scripts/deploy.js", function() {
 		{ name: "OAuth 2", credentials: { accessToken: "test-access-token" }, site: true },
 		{ name: "bot passwords without a site", credentials: { username: "Test@Bot", password: "test-password" }, site: false }
 	]) {
-		it(`deploys beta and live using ${auth.name}`, async function() {
+		it(`deploys live using ${auth.name}`, async function() {
 			const { requests, urls, apiUrl, prompts } = await runDeployment(auth.credentials, { site: auth.site });
-			assert.deepStrictEqual(urls, Array(2).fill(auth.site ? apiUrl : "https://en.wikipedia.org/w/api.php"));
+			assert.deepStrictEqual(urls, [auth.site ? apiUrl : "https://en.wikipedia.org/w/api.php"]);
 			assert.strictEqual(prompts.length, 0);
 			const edits = requests.filter(request => request.params.get("action") === "edit");
 			assert.deepStrictEqual(edits.map(edit => edit.params.get("title")), [
-				"MediaWiki:Gadget-XFDcloser.js",
-				"MediaWiki:Gadget-XFDcloser-core-beta.js",
-				"MediaWiki:Gadget-XFDcloser-core-beta.css",
 				"MediaWiki:Gadget-XFDcloser.js",
 				"MediaWiki:Gadget-XFDcloser-core.js",
 				"MediaWiki:Gadget-XFDcloser-core.css"
@@ -113,7 +110,7 @@ describe("scripts/deploy.js", function() {
 				assert.ok(!requests.some(request => request.params.get("action") === "login"));
 			} else {
 				const logins = requests.filter(request => request.params.get("action") === "login");
-				assert.strictEqual(logins.length, 2);
+				assert.strictEqual(logins.length, 1);
 				assert.ok(logins.every(login => login.params.get("lgname") === "Test@Bot" &&
 					login.params.get("lgpassword") === "test-password"));
 			}
@@ -126,7 +123,7 @@ describe("scripts/deploy.js", function() {
 			{ site: false, interactive: true }
 		);
 		assert.deepStrictEqual(urls, ["https://test.wikipedia.org/w/api.php"]);
-		assert.strictEqual(prompts.length, 4);
+		assert.strictEqual(prompts.length, 3);
 		const login = requests.find(request => request.params.get("action") === "login");
 		assert.strictEqual(login.params.get("lgname"), "Test@Bot");
 		assert.strictEqual(login.params.get("lgpassword"), "test-password");
