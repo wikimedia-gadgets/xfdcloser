@@ -41,6 +41,10 @@ class TaskList {
 		return this.done && !this.allFailed;
 	}
 
+	get hasErrors() {
+		return this.getItems().some(task => task.failed || task.errors.length > 0);
+	}
+
 	makeItemsForClose() {
 		const resultsbyPage = this.result.getResultsByPage();
 		const tasks = [];

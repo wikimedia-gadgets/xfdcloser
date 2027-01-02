@@ -21,6 +21,7 @@ class MainWindowController {
 		this.window = window;
 		this.stackLayout = window.stackLayout;
 		this.actions = window.actions;
+		this.finishing = false;
 		// Connect widgets and model
 		this.model.connect(this, {
 			update: "updateFromModel",
@@ -41,6 +42,22 @@ class MainWindowController {
 		const stackElement = this.stackLayout.$element.get(0);
 		const panelElement = currentPanel.$element.get(0);
 		this.model.suggestCurrentPanelHeight(stackElement.scrollHeight + panelElement.clientHeight/2 + 1);
+		this.finishAutomatically();
+	}
+	finishAutomatically() {
+		if ( this.finishing || !this.model.shouldFinishAutomatically ) {
+			return;
+		}
+		this.finish();
+	}
+	finish() {
+		this.finishing = true;
+		this.window.close( {
+			success: this.model.taskList.success,
+			aborted: this.model.taskList.aborted,
+			result: this.model.type !== "relist" && this.model.result.getFormattedResult(),
+			reloadPage: this.model.shouldReloadPage
+		} );
 	}
 	/**
 	 * @param {Object} [options] see SanityChecks#getRedirections
@@ -133,11 +150,7 @@ class MainWindowController {
 		} else if ( action === "back" ) {
 			this.model.showResult();	
 		} else if ( action === "finish" ) {
-			this.window.close( {
-				success: this.model.taskList.success,
-				aborted: this.model.taskList.aborted,
-				result: this.model.type !== "relist" && this.model.result.getFormattedResult()
-			} );	
+			this.finish();
 		} else if ( action === "abort" ) {
 			this.model.taskList.abort();
 		} else if ( !action && this.model.canClose ) {

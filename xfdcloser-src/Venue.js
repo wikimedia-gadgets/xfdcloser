@@ -47,6 +47,15 @@ Venue.prototype.updateNomTemplateAfterRelist = function(wikitext, today, section
 			.replace("__SECTION_HEADER__", () => sectionHeader)
 	);
 };
+/**
+ * @param {String} pageName page name with spaces, not underscores
+ * @returns {Boolean} page is for a single discussion, rather than a page that lists discussions
+ */
+Venue.prototype.isSingleDiscussionPage = function(pageName) {
+	return !!this.hasIndividualSubpages &&
+		pageName.startsWith(this.subpagePath) &&
+		!pageName.startsWith(`${this.subpagePath}Log/`);
+};
 // ---------- Venue-specific instances  ----------------------------------------------------------- */
 // MFD
 Venue.Mfd = () => new Venue("mfd", {

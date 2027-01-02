@@ -12,6 +12,7 @@ class Discussion {
 	 * @param {Venue} config.venue Venue
 	 * @param {mw.Title[]} config.pages pages nominated for discussion
 	 * @param {String} config.discussionPageName page name for the discussion, excluding any #fragment
+	 * @param {String} config.currentPageName name of the page being viewed, which may transclude the discussion
 	 * @param {String} config.sectionHeader text of discussion heading
 	 * @param {String} config.sectionNumber edit section number for discussion
 	 * @param {Date} config.firstCommentDate first timestamp within discussion
@@ -29,6 +30,7 @@ class Discussion {
 		this.action = config.action || "";
 		this.redirects = new RedirectList();
 		this.discussionPageName = config.discussionPageName;
+		this.currentPageName = config.currentPageName;
 		this.sectionHeader = config.sectionHeader;
 		this.sectionNumber = config.sectionNumber;
 		this.firstCommentDate = config.firstCommentDate;
@@ -52,6 +54,9 @@ class Discussion {
 		return this.venue.hasIndividualSubpages
 			? this.discussionPageName.replace(this.venue.subpagePath, "")
 			: this.discussionPageName.replace(this.venue.path, "");
+	}
+	get isOnSingleDiscussionPage() {
+		return this.currentPageName === this.discussionPageName && this.venue.isSingleDiscussionPage(this.discussionPageName);
 	}
 	get discussionPageLink() {
 		if ( this.venue.hasIndividualSubpages ) {

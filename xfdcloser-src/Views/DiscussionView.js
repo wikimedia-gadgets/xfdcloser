@@ -304,6 +304,7 @@ DiscussionView.newFromHeadline = function({headingIndex, context, venue, current
 		pages,
 		action,
 		discussionPageName: nompage,
+		currentPageName: mw.Title.newFromText(currentPageName).getPrefixedText(),
 		sectionHeader,
 		sectionNumber: editsection,
 		firstCommentDate: firstDate,
