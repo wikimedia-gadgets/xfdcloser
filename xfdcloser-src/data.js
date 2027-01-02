@@ -607,6 +607,13 @@ const prefs = [{
 	help: "Default behaviour follows your \"Watched pages\" settings in Special:Preferences § Watchlist",
 	default: "preferences"
 }, {
+	name: "reloadWhenDone",
+	label: "Reload the page when done",
+	type: "toggle",
+	help: "Only applies to pages for a single discussion, such as AfD subpages. If there are errors, the page won't reload until you close the window.",
+	helpInline: true,
+	default: false
+}, {
 	name: "tfdDeleteAction",
 	label: "Default action for TfD delete results",
 	sysopOnly: true,

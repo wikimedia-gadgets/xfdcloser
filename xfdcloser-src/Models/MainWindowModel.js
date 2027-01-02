@@ -4,6 +4,7 @@ import Options from "./Options";
 import TaskList from "./TaskList";
 import SanityChecks from "./SanityChecks";
 import PrefsGroup from "./PrefsGroup";
+import * as prefs from "../prefs";
 // <nowiki>
 
 /**
@@ -106,6 +107,17 @@ class MainWindowModel {
 
 	get canClose() {
 		return ( this.mode !== "tasks" || this.taskList.finished || this.taskList.aborted );
+	}
+
+	get shouldReloadPage() {
+		return this.taskList.success &&
+			!this.taskList.aborted &&
+			this.discussion.isOnSingleDiscussionPage &&
+			prefs.get("reloadWhenDone");
+	}
+
+	get shouldFinishAutomatically() {
+		return this.shouldReloadPage && !this.taskList.hasErrors;
 	}
 
 	/**

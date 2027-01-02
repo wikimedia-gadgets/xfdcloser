@@ -95,6 +95,13 @@ class DiscussionViewController {
 		}
 	}
 	
+	onWindowClosed(winData) {
+		this.model.setClosedWindowData(winData);
+		if ( winData && winData.reloadPage ) {
+			window.location.reload();
+		}
+	}
+
 	/**
 	 * 
 	 * @param {String} type "close" or "relist" 
@@ -107,9 +114,7 @@ class DiscussionViewController {
 			}),
 			offsetTop: windowOffsetTop()
 		});
-		windowInstance.closed.then(winData => {
-			this.model.setClosedWindowData(winData);
-		});
+		windowInstance.closed.then(winData => this.onWindowClosed(winData));
 		this.model.setWindowOpened(type);
 	}
 
@@ -125,9 +130,7 @@ class DiscussionViewController {
 			model: windowModel,
 			offsetTop: windowOffsetTop()
 		});
-		windowInstance.closed.then(winData => {
-			this.model.setClosedWindowData(winData);
-		});
+		windowInstance.closed.then(winData => this.onWindowClosed(winData));
 		this.model.setWindowOpened("close");
 		windowModel.result.singleModeResult.setSelectedResultName(quickCloseResult.replace("quick", "").toLowerCase());
 		// If an option needs to be selected, show the options panel (e.g. holding cell section)
